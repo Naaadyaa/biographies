@@ -1,0 +1,199 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../viewmodels/home_view_model.dart';
+import '../widgets/person_card.dart';
+import '../widgets/article_card.dart';
+import '../widgets/banner_card.dart';
+import '../widgets/quiz_card.dart';
+import '../models/article.dart';
+
+class HomeScreen extends StatelessWidget {
+  const HomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        toolbarHeight: 20,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        
+      ),
+      body: Consumer<HomeViewModel>(
+        builder: (context, viewModel, child) {
+          if (viewModel.isLoading) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), 
+            children: [
+              // Баннер
+              
+              const BannerCard(),
+              const SizedBox(height: 24),
+
+              const Text(
+                'Пользователи играют',
+                style: TextStyle(
+                  fontFamily: 'SofiaSansCondensed',
+                  fontSize: 21,
+                  fontWeight: FontWeight.w400,
+                  color: Color(0xFFDAD5C6),
+                  height: 1.0,
+                ),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 200, // высота слайдера
+                child: ListView.builder(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: 6, 
+                  padding: const EdgeInsets.only(left: 16, right: 16),
+                  itemBuilder: (context, index) {
+                    final questions = [
+                      'Кто сыграл главную роль в фильме «Назад в будущее»?',
+                      'Как звали первого человека, побывавшего в космосе?',
+                      'Какой художник написал «Мона Лизу»?',
+                      'Какая песня считается гимном рок-музыки 70-х?',
+                      'Кто автор романа «1984»?',
+                      'Как называется самый известный фильм Стивена Спилберга про динозавров?',
+                    ];
+                    final answers = [
+                      'Майкл Дж. Фокс',
+                      'Юрий Гагарин',
+                      'Леонардо да Винчи',
+                      '«Bohemian Rhapsody» — Queen',
+                      'Джордж Оруэлл',
+                      '«Парк юрского периода»',
+                    ];
+                    
+
+                    return Padding(
+                      padding: EdgeInsets.only(right: index == 5 ? 16 : 8), 
+                      child: QuizCard(
+                        question: questions[index],
+                        answer: answers[index],
+                        imageUrl: 'assets/quiz.jpg',
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 24),
+
+              // Секция "<Биографии>"
+              Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Пользователи интересуются',
+                  style: TextStyle(fontFamily: 'SofiaSansCondensed', fontSize: 21, fontWeight: FontWeight.w400, color: Color(0xFFDAD5C6), height: 1.0),
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 154, // Высота контейнера для карточек
+                  child: ListView.builder(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: viewModel.sections[1].persons.length,
+                    itemBuilder: (context, index) {
+                      final person = viewModel.sections[1].persons[index];
+                      return WriterCard(
+                        person: person,
+                        isBookmarked: false, 
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+              const SizedBox(height: 18),
+
+              // Секция "Статьи"
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Пользователи читают',
+                    style: TextStyle(fontFamily: 'SofiaSansCondensed', fontSize: 21, fontWeight: FontWeight.w400, color: Color(0xFFDAD5C6), height: 1.0),
+                ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    height: 160,
+                    child: ListView.builder(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: 3,
+                      itemBuilder: (context, index) {
+                        final titles = [
+                          'Как поэты относились к Восстанию декабристов?',
+                          'Стихи о войне: от Блока до Ахматовой',
+                          'Поэзия как протест: от Пушкина до Бродского'
+                        ];
+                        final imagePaths = [
+                          'assets/1.jpg',
+                          'assets/2.jpg',
+                          'assets/2.jpg',
+                        ];
+
+                        return ArticleCard(
+                          article: Article(
+                            id: 'article_${index}', // уникальный ID
+                            title: titles[index],
+                            imageUrl: imagePaths[index],
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          );
+        },
+      ),
+      bottomNavigationBar: BottomNavigationBar(
+      currentIndex: 0,
+      onTap: (index) {
+        switch (index) {
+          case 0:
+            
+            break;
+          case 1:
+            Navigator.pushNamed(context, '/search');
+            break;
+          case 2:
+            Navigator.pushNamed(context, '/bookmarks');
+            break;
+          case 3:
+            Navigator.pushNamed(context, '/settings');
+            break;
+        }
+      },
+      type: BottomNavigationBarType.fixed, 
+      selectedItemColor: Color(0xFFFEBC2F),
+      unselectedItemColor: Color(0xFFDAD5C6),
+      backgroundColor: Color(0xFF212121), 
+      showSelectedLabels: false, 
+      showUnselectedLabels: false, 
+      items: const [
+        BottomNavigationBarItem(
+          icon: Icon(Icons.home),
+          label: 'Главная', 
+        ),
+        BottomNavigationBarItem(
+          icon: Icon(Icons.search),
+          label: 'Поиск',
+        ),
+        BottomNavigationBarItem(
+          icon: Icon(Icons.bookmark_border),
+          label: 'Закладки',
+        ),
+        BottomNavigationBarItem(
+          icon: Icon(Icons.settings),
+          label: 'Настройки',),
+        ],
+      ),
+    );
+  }
+}
