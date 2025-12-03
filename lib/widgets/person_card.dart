@@ -1,52 +1,32 @@
-// lib/widgets/person_card.dart
+// lib/widgets/writer_card_new.dart
 import 'package:flutter/material.dart';
-import '../models/person.dart';
+import '../models/writer2.dart';
 
-class WriterCard extends StatefulWidget {
-  final Person person;
-  final bool isBookmarked;
+class WriterCard extends StatelessWidget {
+  final Writer writer;
+  final VoidCallback onToggleFavorite;
 
   const WriterCard({
     super.key,
-    required this.person,
-    this.isBookmarked = false,
+    required this.writer,
+    required this.onToggleFavorite,
   });
 
   @override
-  State<WriterCard> createState() => _WriterCardState();
-}
-
-class _WriterCardState extends State<WriterCard> {
-  late bool _isBookmarked;
-
-  @override
-  void initState() {
-    super.initState();
-    _isBookmarked = widget.isBookmarked;
-  }
-
-  @override
   Widget build(BuildContext context) {
-    
-    const double cardSize = 110;
-
+    const double cardSize = 120;
     return GestureDetector(
       onTap: () {
-        Navigator.pushNamed(
-          context,
-          '/person',
-          arguments: widget.person,
-        );
+        // TODO: навигация к деталям
       },
       child: Container(
         width: cardSize,
-        margin: const EdgeInsets.only(right: 12), 
+        margin: const EdgeInsets.only(right: 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Stack(
               children: [
-                // Приглушённое крупное фото
                 ClipRRect(
                   borderRadius: BorderRadius.circular(8),
                   child: ColorFiltered(
@@ -55,7 +35,22 @@ class _WriterCardState extends State<WriterCard> {
                       BlendMode.darken,
                     ),
                     child: Image.asset(
-                      widget.person.imageUrl,
+                      writer.image,
+                      width: cardSize,
+                      height: cardSize,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) {
+                        return Container(
+                          width: cardSize,
+                          height: cardSize,
+                          color: Colors.grey[300],
+                          child: const Center(child: Icon(Icons.error)),
+                        );
+                      },
+                    ),
+                    /*
+                    child: Image.network(
+                      writer.image,
                       width: cardSize,
                       height: cardSize,
                       fit: BoxFit.cover,
@@ -67,47 +62,36 @@ class _WriterCardState extends State<WriterCard> {
                           child: const Center(child: Icon(Icons.person, size: 48)),
                         );
                       },
-                    ),
+                    ), */
                   ),
                 ),
-                // Иконка "в избранное" 
                 Positioned(
                   top: 4,
                   right: 0,
-                    child: IconButton(
-                      padding: EdgeInsets.zero,
-                      visualDensity: VisualDensity.compact,
-                      icon: Icon(
-                        _isBookmarked
-                            ? Icons.bookmark
-                            : Icons.bookmark_border,
-                        color: _isBookmarked
-                            ? const Color(0xFFFEBC2F)
-                            : const Color(0xFFEEECE3),
-                        size: 18,
-                      ),
-                      onPressed: () {
-                        setState(() {
-                          _isBookmarked = !_isBookmarked;
-                        });
-                      },
+                  child: IconButton(
+                    padding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
+                    icon: Icon(
+                      writer.isFavorite ? Icons.bookmark : Icons.bookmark_border,
+                      color: writer.isFavorite ? const Color(0xFFFEBC2F) : const Color(0xFFEEECE3),
+                      size: 18,
                     ),
-                  
+                    onPressed: onToggleFavorite,
+                  ),
                 ),
               ],
             ),
             const SizedBox(height: 6),
             Text(
-              widget.person.name,
+              writer.name,
               maxLines: 2,
-              
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 fontFamily: 'SofiaSansCondensed',
                 fontWeight: FontWeight.w400,
-                fontSize: 16, 
+                fontSize: 16,
                 color: Color(0xFFDAD5C6),
-                height: 1.2, 
+                height: 1.2,
               ),
             ),
           ],

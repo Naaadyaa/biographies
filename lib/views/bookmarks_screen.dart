@@ -1,64 +1,18 @@
-// lib/views/bookmarks_screen.dart
 import 'package:flutter/material.dart';
-import '../models/person.dart';
-import '../models/article.dart';
-import '../widgets/person_card.dart';
+import 'package:provider/provider.dart';
+import '../models/writer2.dart';
+import '../models/article2.dart';
+import '../widgets/person_card.dart';  // новый виджет
 import '../widgets/article_card.dart';
+import '../viewmodels/bookmarks_viewmodel.dart';
 
-class BookmarksScreen extends StatefulWidget {
+class BookmarksScreen extends StatelessWidget {
   const BookmarksScreen({super.key});
 
   @override
-  State<BookmarksScreen> createState() => _BookmarksScreenState();
-}
-
-class _BookmarksScreenState extends State<BookmarksScreen> {
-  List<dynamic> _bookmarkedItems = [];
-
-  @override
-  void initState() {
-    super.initState();
-    Future.delayed(const Duration(milliseconds: 300), () {
-      setState(() {
-        _bookmarkedItems = [
-          Person(
-            id: '1',
-            name: 'Александр Пушкин',
-            profession: 'Поэт',
-            shortBio: 'Основоположник новой русской литературы.',
-            imageUrl: 'assets/pushkin.jpg',
-          ),
-          Person(
-            id: '2',
-            name: 'Марина Цветаева',
-            profession: 'Поэтесса',
-            shortBio: 'Одна из крупнейших поэтесс XX века.',
-            imageUrl: 'assets/tsvetaeva.jpg',
-          ),
-          Person(
-            id: '3',
-            name: 'Борис Пастернак',
-            profession: 'Поэт, романист',
-            shortBio: 'Автор «Доктора Живаго».',
-            imageUrl: 'assets/pasternak.jpg',
-          ),
-          Article(
-            id: '1',
-            title: 'Пушкин и декабристы',
-            imageUrl: 'assets/1.jpg',
-          ),
-          Article(
-            id: '2',
-            title: 'Поэзия как протест',
-            imageUrl: 'assets/2.jpg',
-          ),
-        ];
-      });
-    });
-  }
-
-  @override
   Widget build(BuildContext context) {
+    final viewModel = Provider.of<BookmarksViewModel>(context);
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Закладки'),
@@ -75,25 +29,95 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
       body: Container(
         color: const Color(0xFF1E1E1E),
         padding: const EdgeInsets.all(16),
-        child: _bookmarkedItems.isEmpty
-            ? _buildEmptyState()
-            : _buildContentState(),
+        child: Consumer<BookmarksViewModel>(
+          builder: (context, model, child) {
+            if (model.isLoading) {
+              return const Center(child: CircularProgressIndicator(color: Color(0xFFFEBC2F)));
+            }
+
+            final writers = model.writers;
+            final articles = model.articles;
+
+            if (writers.isEmpty && articles.isEmpty) {
+              return _buildEmptyState();
+            }
+
+            return ListView(
+              children: [
+                if (writers.isNotEmpty) ...[
+                  const Text(
+                    'Биографии',
+                    style: TextStyle(
+                      fontFamily: 'SofiaSansCondensed',
+                      fontSize: 21,
+                      fontWeight: FontWeight.w400,
+                      color: Color(0xFFDAD5C6),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 3,
+                      crossAxisSpacing: 2,
+                      mainAxisSpacing: 8,
+                      childAspectRatio: 0.75,
+                    ),
+                    itemCount: writers.length,
+                    itemBuilder: (context, index) {
+                      final writer = writers[index];
+                      return WriterCard(
+                        writer: writer,
+                        onToggleFavorite: () => model.toggleWriterFavorite(writer.id),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 32),
+                ],
+                if (articles.isNotEmpty) ...[
+                  const Text(
+                    'Статьи',
+                    style: TextStyle(
+                      fontFamily: 'SofiaSansCondensed',
+                      fontSize: 21,
+                      fontWeight: FontWeight.w400,
+                      color: Color(0xFFDAD5C6),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      crossAxisSpacing: 0,
+                      mainAxisSpacing: 12,
+                      childAspectRatio: 1.5,
+                    ),
+                    itemCount: articles.length,
+                    itemBuilder: (context, index) {
+                      final article = articles[index];
+                      return ArticleCard(
+                        article: article,
+                        onToggleFavorite: () => model.toggleArticleFavorite(article.id),
+                      );
+                    },
+                  ),
+                ],
+              ],
+            );
+          },
+        ),
       ),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: 2,
         onTap: (index) {
           switch (index) {
-            case 0:
-              Navigator.pushReplacementNamed(context, '/');
-              break;
-            case 1:
-              Navigator.pushReplacementNamed(context, '/search');
-              break;
-            case 2:
-              break;
-            case 3:
-              Navigator.pushReplacementNamed(context, '/settings');
-              break;
+            case 0: Navigator.pushReplacementNamed(context, '/'); break;
+            case 1: Navigator.pushReplacementNamed(context, '/search'); break;
+            case 2: break;
+            case 3: Navigator.pushReplacementNamed(context, '/settings'); break;
           }
         },
         type: BottomNavigationBarType.fixed,
@@ -138,72 +162,6 @@ class _BookmarksScreenState extends State<BookmarksScreen> {
           ),
         ],
       ),
-    );
-  }
-
-  Widget _buildContentState() {
-    return ListView(
-      shrinkWrap: false, 
-      children: [
-        // Биографии
-        if (_bookmarkedItems.any((e) => e is Person)) ...[
-          const Text(
-            'Биографии',
-            style: TextStyle(
-              fontFamily: 'SofiaSansCondensed',
-              fontSize: 21,
-              fontWeight: FontWeight.w400,
-              color: Color(0xFFDAD5C6),
-            ),
-          ),
-          const SizedBox(height: 8),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 3,
-              crossAxisSpacing: 2,
-              mainAxisSpacing: 8,
-              childAspectRatio: 0.75,
-            ),
-            itemCount: _bookmarkedItems.where((e) => e is Person).length,
-            itemBuilder: (context, index) {
-              final person = _bookmarkedItems.where((e) => e is Person).elementAt(index) as Person;
-              return WriterCard(person: person, isBookmarked: true);
-            },
-          ),
-          const SizedBox(height: 32),
-        ],
-
-        // Статьи 
-        if (_bookmarkedItems.any((e) => e is Article)) ...[
-          const Text(
-            'Статьи',
-            style: TextStyle(
-              fontFamily: 'SofiaSansCondensed',
-              fontSize: 21,
-              fontWeight: FontWeight.w400,
-              color: Color(0xFFDAD5C6),
-            ),
-          ),
-          const SizedBox(height: 8),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(), // ← только внутри GridView
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              crossAxisSpacing: 0,
-              mainAxisSpacing: 12,
-              childAspectRatio: 1.5,
-            ),
-            itemCount: _bookmarkedItems.where((e) => e is Article).length,
-            itemBuilder: (context, index) {
-              final article = _bookmarkedItems.where((e) => e is Article).elementAt(index) as Article;
-              return ArticleCard(article: article, isBookmarked: true);
-            },
-          ),
-        ],
-      ],
     );
   }
 }

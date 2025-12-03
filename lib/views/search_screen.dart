@@ -1,21 +1,12 @@
 // lib/views/search_screen.dart
 import 'package:flutter/material.dart';
-import '../models/person.dart';
-import '../models/article.dart';
-import '../widgets/person_card.dart';
-import '../widgets/article_card.dart';
+import '../services/api_services.dart'; // ApiService
+import '../models/writer2.dart';
+import '../models/article2.dart';
+import '../widgets/person_card.dart';   // обновлённая карточка писателя
+import '../widgets/article_card.dart'; // обновлённая карточка статьи
 
-
-
-enum SearchState { idle, empty, results }
-
-
-class Filter {
-  final String name;
-  bool isSelected;
-
-  Filter({required this.name, this.isSelected = false});
-}
+enum SearchState { idle, loading, empty, results }
 
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key});
@@ -26,82 +17,71 @@ class SearchScreen extends StatefulWidget {
 
 class _SearchScreenState extends State<SearchScreen> {
   SearchState _searchState = SearchState.idle;
-  List<dynamic> _results = [];
+  List<Writer> _writers = [];
+  List<Article> _articles = [];
   String _searchQuery = '';
 
   // --- ФИЛЬТРЫ ---
   final List<Filter> _filters = [
-    Filter(name: 'Поэты'),
-    Filter(name: 'Учёные'),
-    Filter(name: 'Актёры'),
-    Filter(name: 'Фильмы'),
-    Filter(name: 'Музыканты'),
+    Filter(name: 'Поэты', apiValue: 'poets'),
+    Filter(name: 'Учёные', apiValue: 'scientists'),
+    Filter(name: 'Актёры', apiValue: 'actors'),
+    Filter(name: 'Музыканты', apiValue: 'musicians'),
   ];
 
-  // --- МОК-ДАННЫЕ ---
-  final List<Person> _mockPersons = [
-    Person(
-      id: '1',
-      name: 'Александр Пушкин',
-      profession: 'Поэт',
-      shortBio: 'Величайший русский поэт, основоположник новой русской литературы.',
-      imageUrl: 'assets/pushkin.jpg',
-    ),
-    Person(
-      id: '2',
-      name: 'Марина Цветаева',
-      profession: 'Поэтесса',
-      shortBio: 'Одна из крупнейших поэтесс XX века.',
-      imageUrl: 'assets/tsvetaeva.jpg',
-    ),
-    Person(
-      id: '3',
-      name: 'Дмитрий Менделеев',
-      profession: 'Учёный-химик',
-      shortBio: 'Создатель периодической таблицы химических элементов.',
-      imageUrl: 'assets/mendeleev.jpg',
-    ),
-  ];
+  String? _selectedCategory;
 
-  final List<Article> _mockArticles = [
-    Article(
-      id: '1',
-      title: 'Пушкин и декабристы',
-      imageUrl: 'assets/1.jpg',
-    ),
-    Article(
-      id: '2',
-      title: 'Цветаева: поэзия как исповедь',
-      imageUrl: 'assets/2.jpg',
-    ),
-  ];
-
-  void _performSearch(String query) {
-    if (query.isEmpty) {
+  void _performSearch(String query) async {
+    if (query.trim().isEmpty) {
       setState(() {
         _searchState = SearchState.idle;
-        _results.clear();
         _searchQuery = '';
+        _writers.clear();
+        _articles.clear();
       });
       return;
     }
 
-    // Фильтрация по биографиям
-    final persons = _mockPersons.where((p) {
-      return p.name.toLowerCase().contains(query.toLowerCase()) ||
-             p.profession.toLowerCase().contains(query.toLowerCase());
-    }).toList();
-
-    // Фильтрация по статьям
-    final articles = _mockArticles.where((a) {
-      return a.title.toLowerCase().contains(query.toLowerCase());
-    }).toList();
-
     setState(() {
+      _searchState = SearchState.loading;
       _searchQuery = query;
-      _results = [...persons, ...articles];
-      _searchState = _results.isEmpty ? SearchState.empty : SearchState.results;
     });
+
+    try {
+      // Получаем писателей по категории и запросу
+      final writers = await ApiService.fetchWriters(
+        category: _selectedCategory ?? 'all',
+        query: query,
+      );
+
+      // Поиск не через API. Поменять потом использование filteredWriters на writers
+      final filteredWriters = writers.where((a) =>
+      a.name.toLowerCase().contains(query.toLowerCase())
+      ).toList();
+
+      // Для статей пока используем общий список
+      final articles = await ApiService.fetchArticles();
+
+      final filteredArticles = articles.where((a) =>
+      a.title.toLowerCase().contains(query.toLowerCase()) ||
+          (a.description ?? '').toLowerCase().contains(query.toLowerCase())
+      ).toList();
+
+      setState(() {
+        //_writers = writers;
+        _writers = filteredWriters;
+        _articles = filteredArticles;
+        _searchState = (_writers.isEmpty && _articles.isEmpty)
+            ? SearchState.empty
+            : SearchState.results;
+      });
+    } catch (e) {
+      setState(() {
+        _searchState = SearchState.empty;
+        _writers = [];
+        _articles = [];
+      });
+    }
   }
 
   @override
@@ -129,7 +109,7 @@ class _SearchScreenState extends State<SearchScreen> {
             Theme(
               data: Theme.of(context).copyWith(
                 textSelectionTheme: const TextSelectionThemeData(
-                  cursorColor: Color(0xFFFEBC2F), // ← ЖЁЛТЫЙ КУРСОР
+                  cursorColor: Color(0xFFFEBC2F),
                 ),
               ),
               child: TextField(
@@ -152,7 +132,6 @@ class _SearchScreenState extends State<SearchScreen> {
                     borderRadius: BorderRadius.circular(8),
                     borderSide: const BorderSide(color: Color(0xFFFEBC2F), width: 2),
                   ),
-                  
                 ),
                 style: const TextStyle(
                   fontFamily: 'SofiaSansCondensed',
@@ -164,68 +143,66 @@ class _SearchScreenState extends State<SearchScreen> {
             const SizedBox(height: 32),
 
             // Фильтры
-           const Text(
-            'Категории',
-            style: TextStyle(
-              fontFamily: 'SofiaSansCondensed',
-              fontSize: 21,
-              fontWeight: FontWeight.w400,
-              color: Color(0xFFDAD5C6),
+            const Text(
+              'Категории',
+              style: TextStyle(
+                fontFamily: 'SofiaSansCondensed',
+                fontSize: 21,
+                fontWeight: FontWeight.w400,
+                color: Color(0xFFDAD5C6),
+              ),
             ),
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
-            height: 44,
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              itemCount: _filters.length,
-              itemBuilder: (context, index) {
-                final filter = _filters[index];
-                return Padding(
-                  padding: EdgeInsets.only(right: index == _filters.length - 1 ? 0 : 12),
-                  child: GestureDetector(
-                    onTap: () {
-                      setState(() {
-                        if (filter.isSelected) {
-                          // Если уже выбрана — выключаем
-                          filter.isSelected = false;
-                        } else {
-                          // Иначе — включаем её, остальные выключаем
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 44,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                itemCount: _filters.length,
+                itemBuilder: (context, index) {
+                  final filter = _filters[index];
+                  return Padding(
+                    padding: EdgeInsets.only(right: index == _filters.length - 1 ? 0 : 12),
+                    child: GestureDetector(
+                      onTap: () {
+                        setState(() {
+                          _selectedCategory = filter.isSelected
+                              ? null
+                              : filter.apiValue;
                           for (var f in _filters) {
-                            f.isSelected = false;
+                            f.isSelected = (f.apiValue == _selectedCategory);
                           }
-                          filter.isSelected = true;
+                        });
+                        if (_searchQuery.isNotEmpty) {
+                          _performSearch(_searchQuery);
                         }
-                      });
-                      // В будущем: перезапустить поиск с учётом выбранного фильтра
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: filter.isSelected
-                            ? const Color(0xFFFEBC2F)
-                            : const Color(0xFF333333),
-                        borderRadius: BorderRadius.circular(22),
-                      ),
-                      child: Center(
-                        child: Text(
-                          filter.name,
-                          style: TextStyle(
-                            fontFamily: 'SofiaSansCondensed',
-                            fontSize: 18,
-                            fontWeight: filter.isSelected ? FontWeight.w700 : FontWeight.w400,
-                            color: filter.isSelected
-                                ? const Color(0xFF1E1E1E)
-                                : const Color(0xFFDAD5C6),
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: filter.isSelected
+                              ? const Color(0xFFFEBC2F)
+                              : const Color(0xFF333333),
+                          borderRadius: BorderRadius.circular(22),
+                        ),
+                        child: Center(
+                          child: Text(
+                            filter.name,
+                            style: TextStyle(
+                              fontFamily: 'SofiaSansCondensed',
+                              fontSize: 18,
+                              fontWeight: filter.isSelected ? FontWeight.w700 : FontWeight.w400,
+                              color: filter.isSelected
+                                  ? const Color(0xFF1E1E1E)
+                                  : const Color(0xFFDAD5C6),
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                );
-              },
+                  );
+                },
+              ),
             ),
-          ),
             const SizedBox(height: 24),
 
             // ПУСТО (ничего не введено)
@@ -242,6 +219,12 @@ class _SearchScreenState extends State<SearchScreen> {
                     ),
                   ),
                 ),
+              ),
+
+            // ЗАГРУЗКА
+            if (_searchState == SearchState.loading)
+              const Expanded(
+                child: Center(child: CircularProgressIndicator(color: Color(0xFFFEBC2F))),
               ),
 
             // НЕ НАЙДЕНО
@@ -276,12 +259,12 @@ class _SearchScreenState extends State<SearchScreen> {
               ),
 
             // РЕЗУЛЬТАТЫ
-            if (_searchState == SearchState.results && _results.isNotEmpty)
+            if (_searchState == SearchState.results)
               Expanded(
                 child: ListView(
                   children: [
                     // Биографии
-                    if (_results.any((e) => e is Person)) ...[
+                    if (_writers.isNotEmpty) ...[
                       const Text(
                         'Биографии',
                         style: TextStyle(
@@ -293,20 +276,28 @@ class _SearchScreenState extends State<SearchScreen> {
                       ),
                       const SizedBox(height: 8),
                       SizedBox(
-                        height: 150,
+                        height: 170,
                         child: ListView.builder(
                           scrollDirection: Axis.horizontal,
-                          itemCount: _results.where((e) => e is Person).length,
+                          itemCount: _writers.length,
                           itemBuilder: (context, index) {
-                            final person = _results.where((e) => e is Person).elementAt(index) as Person;
-                            return WriterCard(person: person, isBookmarked: false);
+                            final writer = _writers[index];
+                            return WriterCard(
+                              writer: writer,
+                              onToggleFavorite: () {
+                                // Просто обновляем локально — в будущем можно сохранять на сервер
+                                setState(() {
+                                  writer.isFavorite = !writer.isFavorite;
+                                });
+                              },
+                            );
                           },
                         ),
                       ),
                       const SizedBox(height: 24),
                     ],
                     // Статьи
-                    if (_results.any((e) => e is Article)) ...[
+                    if (_articles.isNotEmpty) ...[
                       const Text(
                         'Статьи',
                         style: TextStyle(
@@ -321,10 +312,17 @@ class _SearchScreenState extends State<SearchScreen> {
                         height: 160,
                         child: ListView.builder(
                           scrollDirection: Axis.horizontal,
-                          itemCount: _results.where((e) => e is Article).length,
+                          itemCount: _articles.length,
                           itemBuilder: (context, index) {
-                            final article = _results.where((e) => e is Article).elementAt(index) as Article;
-                            return ArticleCard(article: article);
+                            final article = _articles[index];
+                            return ArticleCard(
+                              article: article,
+                              onToggleFavorite: () {
+                                setState(() {
+                                  article.isFavorite = !article.isFavorite;
+                                });
+                              },
+                            );
                           },
                         ),
                       ),
@@ -347,8 +345,6 @@ class _SearchScreenState extends State<SearchScreen> {
               break;
             case 3:
               Navigator.pushNamed(context, '/settings');
-            default:
-              break;
           }
         },
         type: BottomNavigationBarType.fixed,
@@ -366,4 +362,12 @@ class _SearchScreenState extends State<SearchScreen> {
       ),
     );
   }
+}
+
+class Filter {
+  final String name;
+  final String apiValue;
+  bool isSelected;
+
+  Filter({required this.name, required this.apiValue, this.isSelected = false});
 }

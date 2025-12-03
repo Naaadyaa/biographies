@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../viewmodels/home_view_model.dart';
-import '../widgets/person_card.dart';
-import '../widgets/article_card.dart';
+import '../widgets/person_card_old.dart';
+import '../widgets/article_card_old.dart';
 import '../widgets/banner_card.dart';
 import '../widgets/quiz_card.dart';
 import '../models/article.dart';
+import '../viewmodels/bookmarks_viewmodel.dart';
+import '../views/bookmarks_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -163,8 +165,18 @@ class HomeScreen extends StatelessWidget {
             Navigator.pushNamed(context, '/search');
             break;
           case 2:
+            /*
             Navigator.pushNamed(context, '/bookmarks');
-            break;
+            break;*/
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(
+                builder: (context) => ChangeNotifierProvider(
+                  create: (context) => BookmarksViewModel()..loadBookmarkedContent(),
+                  child: const BookmarksScreen(),
+                ),
+              ),
+            );
           case 3:
             Navigator.pushNamed(context, '/settings');
             break;

@@ -1,29 +1,16 @@
-// lib/widgets/article_card.dart
+// lib/widgets/article_card_old.dart
 import 'package:flutter/material.dart';
-import '../models/article.dart'; 
+import '../models/article2.dart';
 
-class ArticleCard extends StatefulWidget {
-  final Article article; // ← МЕНЯЕМ: принимаем ВЕСЬ объект
-  final bool isBookmarked;
+class ArticleCard extends StatelessWidget {
+  final Article article;
+  final VoidCallback onToggleFavorite;
 
   const ArticleCard({
     super.key,
-    required this.article, // ← МЕНЯЕМ
-    this.isBookmarked = false,
+    required this.article,
+    required this.onToggleFavorite,
   });
-
-  @override
-  State<ArticleCard> createState() => _ArticleCardState();
-}
-
-class _ArticleCardState extends State<ArticleCard> {
-  late bool _isBookmarked;
-
-  @override
-  void initState() {
-    super.initState();
-    _isBookmarked = widget.isBookmarked;
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -35,7 +22,7 @@ class _ArticleCardState extends State<ArticleCard> {
         Navigator.pushNamed(
           context,
           '/article',
-          arguments: widget.article, 
+          arguments: article,
         );
       },
       child: Container(
@@ -43,10 +30,11 @@ class _ArticleCardState extends State<ArticleCard> {
         margin: const EdgeInsets.only(right: 12),
         child: Stack(
           children: [
+            // Картинка статьи
             ClipRRect(
               borderRadius: BorderRadius.circular(12),
               child: Image.asset(
-                widget.article.imageUrl,
+                article.image,
                 width: cardWidth,
                 height: cardHeight,
                 fit: BoxFit.cover,
@@ -59,30 +47,53 @@ class _ArticleCardState extends State<ArticleCard> {
                   );
                 },
               ),
+              /*child: Image.network(
+                article.image,
+                width: cardWidth,
+                height: cardHeight,
+                fit: BoxFit.cover,
+                loadingBuilder: (context, child, loadingProgress) {
+                  if (loadingProgress == null) return child;
+                  return Container(
+                    width: cardWidth,
+                    height: cardHeight,
+                    color: Colors.grey[300],
+                    child: const Center(child: CircularProgressIndicator()),
+                  );
+                },
+                errorBuilder: (context, error, stackTrace) {
+                  return Container(
+                    width: cardWidth,
+                    height: cardHeight,
+                    color: Colors.grey[300],
+                    child: const Center(child: Icon(Icons.error)),
+                  );
+                },
+              ), */
             ),
             // Градиент для читаемости текста
             Positioned.fill(
               child: Container(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(12),
-                  gradient: LinearGradient(
+                  gradient: const LinearGradient(
                     begin: Alignment.bottomCenter,
                     end: Alignment.topCenter,
                     colors: [
-                      Colors.black.withOpacity(0.3),
-                      Colors.black.withOpacity(0.6),
+                      const Color(0xFF3A3A3A), // Colors.black.withOpacity(0.4),
+                      const Color(0xFF2A2A2A), // Colors.black.withOpacity(0.7),
                     ],
                   ),
                 ),
               ),
             ),
-            // Заголовок статьи 
+            // Заголовок статьи
             Positioned(
               top: 12,
               left: 12,
               right: 36,
               child: Text(
-                widget.article.title, 
+                article.title,
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.left,
@@ -103,19 +114,15 @@ class _ArticleCardState extends State<ArticleCard> {
                 padding: EdgeInsets.zero,
                 visualDensity: VisualDensity.compact,
                 icon: Icon(
-                  _isBookmarked
+                  article.isFavorite
                       ? Icons.bookmark
                       : Icons.bookmark_border,
-                  color: _isBookmarked
+                  color: article.isFavorite
                       ? const Color(0xFFFEBC2F)
                       : const Color(0xFFEEECE3),
                   size: 18,
                 ),
-                onPressed: () {
-                  setState(() {
-                    _isBookmarked = !_isBookmarked;
-                  });
-                },
+                onPressed: onToggleFavorite,
               ),
             ),
           ],
