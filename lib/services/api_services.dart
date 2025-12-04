@@ -37,24 +37,24 @@ class ApiService {
         Writer(
           id: 101,
           name: "Осип Мандельштам",
-          image: 'assets/pushkin.jpg',
+          image: 'assets/osip.jpg',
           isFavorite: false,
         ),
         Writer(
           id: 102,
           name: "Борис Рыжий",
-          image: 'assets/pushkin.jpg',
+          image: 'assets/esenin.jpg',
           isFavorite: true,
         ),
         Writer(
           id: 1,
-          name: 'GАлександрhghgh Пушкин',
+          name: 'Александр Пушкин',
           image: 'assets/pushkin.jpg',
           isFavorite: false,
         ),
         Writer(
           id: 2,
-          name: 'ggМарина Цветаева',
+          name: 'Марина Цветаева',
           image: 'assets/tsvetaeva.jpg',
           isFavorite: true,
         ),
@@ -104,7 +104,7 @@ class ApiService {
         lifespan: "14.01.1891 - 27.12.1938",
         country: "Российская Империя",
         occupation: "Поэт",
-        image: "https://yandex.ru/images/search?from=tabbar&img_url=http%3A%2F%2Fkemrsl.ru%2Fassets%2Fimg%2Fafisha%2Fslk%2Fvosstanie-dekabristov.jpg&lr=2&pos=1&rpt=simage&text=декабристы",
+        image: "assets/osip.jpg",
         isFavorite: false,
         content: "текст\n#Заголовок\nтекст!описание\nтекст",
       );
@@ -115,7 +115,7 @@ class ApiService {
         lifespan: "01.01.1970 - 01.01.2000",
         country: "Россия",
         occupation: "Поэт",
-        image: "https://yandex.ru/images/search?from=tabbar&img_url=http%3A%2F%2Fkemrsl.ru%2Fassets%2Fimg%2Fafisha%2Fslk%2Fvosstanie-dekabristov.jpg&lr=2&pos=1&rpt=simage&text=декабристы",
+        image: "assets/pushkin.jpg",
         isFavorite: false,
         content: "Другой текст\n#Заголовок\nещё текст",
       );
@@ -149,6 +149,13 @@ class ApiService {
         description: "История создания одного из самых чувственных стихотворений",
         image: 'assets/2.jpg',
         isFavorite: true,
+      ),
+      Article(
+          id: 202,
+          title: 'Поэзия как протест: от Пушкина до Бродского',
+          description: 'Поэзия как протест: от Пушкина до Бродского',
+          image: 'assets/1.jpg',
+          isFavorite: false
       ),
     ];
     /*
@@ -196,5 +203,36 @@ class ApiService {
       throw Exception("Failed to load article: ${response.statusCode}");
     }
      */
+  }
+
+  // Обновление статуса "избранное" для писателя
+  static Future<void> toggleWriterFavorite(int writerId, bool isFavorite) async {
+    // Заглушка: просто имитируем успех
+    // TODO: раскомментировать при подключении бэкенда
+    /*
+    final response = await http.post(
+      Uri.parse('$baseUrl/writers/$writerId/favorite'),
+      headers: headers,
+      body: jsonEncode({'isFavorite': isFavorite}),
+    );
+    if (response.statusCode != 200) {
+      throw Exception('Failed to update writer favorite status');
+    }
+    */
+  }
+
+  // Обновление статуса "избранное" для статьи
+  static Future<void> toggleArticleFavorite(int articleId, bool isFavorite) async {
+    // Заглушка
+    /*
+    final response = await http.post(
+      Uri.parse('$baseUrl/articles/$articleId/favorite'),
+      headers: headers,
+      body: jsonEncode({'isFavorite': isFavorite}),
+    );
+    if (response.statusCode != 200) {
+      throw Exception('Failed to update article favorite status');
+    }
+    */
   }
 }

@@ -1,6 +1,7 @@
 // lib/widgets/article_card_old.dart
 import 'package:flutter/material.dart';
 import '../models/article2.dart';
+import '../services/api_services.dart';
 
 class ArticleCard extends StatelessWidget {
   final Article article;
@@ -72,6 +73,7 @@ class ArticleCard extends StatelessWidget {
               ), */
             ),
             // Градиент для читаемости текста
+            /*
             Positioned.fill(
               child: Container(
                 decoration: BoxDecoration(
@@ -86,7 +88,7 @@ class ArticleCard extends StatelessWidget {
                   ),
                 ),
               ),
-            ),
+            ),*/
             // Заголовок статьи
             Positioned(
               top: 12,
@@ -122,7 +124,23 @@ class ArticleCard extends StatelessWidget {
                       : const Color(0xFFEEECE3),
                   size: 18,
                 ),
-                onPressed: onToggleFavorite,
+                onPressed: () async {
+                  article.isFavorite =! article.isFavorite;
+                  onToggleFavorite();
+
+                  try {
+                    await ApiService.toggleArticleFavorite(
+                      article.id,
+                      article.isFavorite,
+                    );
+                  } catch (e) {
+                    article.isFavorite =! article.isFavorite;
+                    onToggleFavorite();
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Не удалось сохранить в избранное')),
+                    );
+                  }
+                },
               ),
             ),
           ],

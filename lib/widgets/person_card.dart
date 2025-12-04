@@ -1,6 +1,7 @@
 // lib/widgets/writer_card_new.dart
 import 'package:flutter/material.dart';
 import '../models/writer2.dart';
+import '../services/api_services.dart';
 
 class WriterCard extends StatelessWidget {
   final Writer writer;
@@ -44,7 +45,7 @@ class WriterCard extends StatelessWidget {
                           width: cardSize,
                           height: cardSize,
                           color: Colors.grey[300],
-                          child: const Center(child: Icon(Icons.error)),
+                          child: const Center(child: Icon(Icons.person)),
                         );
                       },
                     ),
@@ -76,7 +77,28 @@ class WriterCard extends StatelessWidget {
                       color: writer.isFavorite ? const Color(0xFFFEBC2F) : const Color(0xFFEEECE3),
                       size: 18,
                     ),
-                    onPressed: onToggleFavorite,
+                    onPressed: () async {
+                      // Меняем локальный статус
+                      writer.isFavorite =! writer.isFavorite;
+                      // Вызываем обновление UI (через ViewModel или setState)
+                      onToggleFavorite();
+
+                      // Отправляем запрос к API
+                      try {
+                        await ApiService.toggleWriterFavorite(
+                        writer.id,
+                        writer.isFavorite,
+                      );
+                      } catch (e) {
+                        // При ошибке — возвращаем старое значение
+                        writer.isFavorite =! writer.isFavorite;
+                        onToggleFavorite();
+                        // Можно показать Snackbar
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Не удалось сохранить в избранное')),
+                        );
+                      }
+                    },
                   ),
                 ),
               ],

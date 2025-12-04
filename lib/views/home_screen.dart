@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../viewmodels/home_view_model.dart';
-import '../widgets/person_card_old.dart';
-import '../widgets/article_card_old.dart';
+import '../widgets/person_card.dart';
+import '../widgets/article_card.dart';
 import '../widgets/banner_card.dart';
 import '../widgets/quiz_card.dart';
-import '../models/article.dart';
 import '../viewmodels/bookmarks_viewmodel.dart';
 import '../views/bookmarks_screen.dart';
 
@@ -73,7 +72,7 @@ class HomeScreen extends StatelessWidget {
                     
 
                     return Padding(
-                      padding: EdgeInsets.only(right: index == 5 ? 16 : 8), 
+                      padding: EdgeInsets.only(right: index == 5 ? 16 : 12),
                       child: QuizCard(
                         question: questions[index],
                         answer: answers[index],
@@ -85,65 +84,91 @@ class HomeScreen extends StatelessWidget {
               ),
               const SizedBox(height: 24),
 
-              // Секция "<Биографии>"
+              // === Пользователи интересуются (писатели) ===
               Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Пользователи интересуются',
-                  style: TextStyle(fontFamily: 'SofiaSansCondensed', fontSize: 21, fontWeight: FontWeight.w400, color: Color(0xFFDAD5C6), height: 1.0),
-                ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  height: 154, // Высота контейнера для карточек
-                  child: ListView.builder(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: viewModel.sections[1].persons.length,
-                    itemBuilder: (context, index) {
-                      final person = viewModel.sections[1].persons[index];
-                      return WriterCard(
-                        person: person,
-                        isBookmarked: false, 
-                      );
-                    },
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Пользователи интересуются',
+                    style: TextStyle(
+                      fontFamily: 'SofiaSansCondensed',
+                      fontSize: 21,
+                      fontWeight: FontWeight.w400,
+                      color: Color(0xFFDAD5C6),
+                      height: 1.0,
+                    ),
                   ),
-                ),
-              ],
-            ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    height: 170,
+                    child: Consumer<HomeViewModel>(
+                      builder: (context, viewModel, child) {
+                        if (viewModel.isLoading) {
+                          return const Center(child: CircularProgressIndicator(color: Color(0xFFFEBC2F)));
+                        }
+                        if (viewModel.writers.isEmpty) {
+                          return const Center(child: Text('Нет данных', style: TextStyle(color: Colors.grey)));
+                        }
+                        return ListView.builder(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: viewModel.writers.length,
+                          itemBuilder: (context, index) {
+                            final writer = viewModel.writers[index];
+                            return WriterCard(
+                              writer: writer,
+                              onToggleFavorite: () {
+                                // Обновляем локально (в будущем — через ViewModel + API)
+                                writer.isFavorite = !writer.isFavorite;
+                                viewModel.notifyListeners(); // важно для обновления UI
+                              },
+                            );
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
               const SizedBox(height: 18),
 
-              // Секция "Статьи"
+              // === Пользователи читают (статьи) ===
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
                     'Пользователи читают',
-                    style: TextStyle(fontFamily: 'SofiaSansCondensed', fontSize: 21, fontWeight: FontWeight.w400, color: Color(0xFFDAD5C6), height: 1.0),
-                ),
+                    style: TextStyle(
+                      fontFamily: 'SofiaSansCondensed',
+                      fontSize: 21,
+                      fontWeight: FontWeight.w400,
+                      color: Color(0xFFDAD5C6),
+                      height: 1.0,
+                    ),
+                  ),
                   const SizedBox(height: 8),
                   SizedBox(
                     height: 160,
-                    child: ListView.builder(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: 3,
-                      itemBuilder: (context, index) {
-                        final titles = [
-                          'Как поэты относились к Восстанию декабристов?',
-                          'Стихи о войне: от Блока до Ахматовой',
-                          'Поэзия как протест: от Пушкина до Бродского'
-                        ];
-                        final imagePaths = [
-                          'assets/1.jpg',
-                          'assets/2.jpg',
-                          'assets/2.jpg',
-                        ];
-
-                        return ArticleCard(
-                          article: Article(
-                            id: 'article_${index}', // уникальный ID
-                            title: titles[index],
-                            imageUrl: imagePaths[index],
-                          ),
+                    child: Consumer<HomeViewModel>(
+                      builder: (context, viewModel, child) {
+                        if (viewModel.isLoading) {
+                          return const Center(child: CircularProgressIndicator(color: Color(0xFFFEBC2F)));
+                        }
+                        if (viewModel.articles.isEmpty) {
+                          return const Center(child: Text('Нет данных', style: TextStyle(color: Colors.grey)));
+                        }
+                        return ListView.builder(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: viewModel.articles.length,
+                          itemBuilder: (context, index) {
+                            final article = viewModel.articles[index];
+                            return ArticleCard(
+                              article: article,
+                              onToggleFavorite: () {
+                                article.isFavorite = !article.isFavorite;
+                                viewModel.notifyListeners();
+                              },
+                            );
+                          },
                         );
                       },
                     ),

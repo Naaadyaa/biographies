@@ -1,12 +1,16 @@
+// lib/viewmodels/home_view_model.dart
 import 'package:flutter/foundation.dart';
-import '../models/section.dart';
-import '../models/person.dart';
+import '../services/api_services.dart';
+import '../models/writer2.dart';
+import '../models/article2.dart';
 
 class HomeViewModel with ChangeNotifier {
-  List<Section> _sections = [];
+  List<Writer> _writers = [];
+  List<Article> _articles = [];
   bool _isLoading = true;
 
-  List<Section> get sections => _sections;
+  List<Writer> get writers => _writers;
+  List<Article> get articles => _articles;
   bool get isLoading => _isLoading;
 
   HomeViewModel() {
@@ -14,46 +18,19 @@ class HomeViewModel with ChangeNotifier {
   }
 
   Future<void> _loadData() async {
-    await Future.delayed(const Duration(milliseconds: 500));
+    try {
+      // Получаем писателей и статьи из API
+      final writers = await ApiService.fetchWriters(category: 'all');
+      final articles = await ApiService.fetchArticles();
 
-    final persons = [
-      Person(
-        id: '1',
-        name: 'Осип Мандельштам',
-        profession: 'Поэт',
-        shortBio: 'Русский поэт, прозаик, эссеист',
-        imageUrl: 'assets/osip.jpg',
-      ),
-      Person(
-        id: '2',
-        name: 'Сергей Есенин',
-        profession: 'Поэт',
-        shortBio: 'Русский поэт, представитель имажинизма',
-        imageUrl: 'assets/esenin.jpg',
-      ),
-      Person(
-        id: '3',
-        name: 'Борис Рыжий',
-        profession: 'Поэт',
-        shortBio: 'Русский поэт, прозаик',
-        imageUrl: 'assets/ruziy.jpg',
-      ),
-      Person(
-        id: '4',
-        name: 'Александр Пушкин',
-        profession: 'Поэт',
-        shortBio: 'Русский поэт, драматург, прозаик',
-        imageUrl: 'assets/pushkin.jpg',
-      ),
-    ];
-
-    _sections = [
-      Section(title: 'Новое название баннера!', persons: []),
-      Section(title: 'Писатели', persons: persons),
-      Section(title: 'Статьи', persons: []),
-    ];
-
-    _isLoading = false;
-    notifyListeners();
+      _writers = writers;
+      _articles = articles;
+    } catch (e) {
+      _writers = [];
+      _articles = [];
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
   }
 }
