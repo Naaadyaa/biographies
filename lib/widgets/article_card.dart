@@ -20,11 +20,7 @@ class ArticleCard extends StatelessWidget {
 
     return GestureDetector(
       onTap: () {
-        Navigator.pushNamed(
-          context,
-          '/article',
-          arguments: article,
-        );
+        Navigator.pushNamed(context, '/article_detail', arguments: article.id);
       },
       child: Container(
         width: cardWidth,

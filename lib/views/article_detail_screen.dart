@@ -1,28 +1,45 @@
 // lib/views/article_detail_screen.dart
 import 'package:flutter/material.dart';
-import '../models/article.dart';
+import '../services/api_services.dart';
+import '../models/article2.dart';
+import '../widgets/markdown_parser.dart'; // ← ваш парсер с центрированием заголовков
 
 class ArticleDetailScreen extends StatefulWidget {
-  final Article article;
-  final bool isBookmarked;
-
-  const ArticleDetailScreen({
-    super.key,
-    required this.article,
-    this.isBookmarked = false,
-  });
+  const ArticleDetailScreen({super.key});
 
   @override
   State<ArticleDetailScreen> createState() => _ArticleDetailScreenState();
 }
 
 class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
-  late bool _isBookmarked;
+  late Future<ArticleDetail> _articleFuture;
 
   @override
-  void initState() {
-    super.initState();
-    _isBookmarked = widget.isBookmarked;
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final args = ModalRoute.of(context)?.settings.arguments;
+    if (args is! int) {
+      throw Exception('ArticleDetailScreen requires an int ID as argument');
+    }
+    _articleFuture = ApiService.fetchArticleById(args);
+  }
+
+  Future<void> _toggleFavorite(ArticleDetail article) async {
+    final newState = !article.isFavorite;
+    setState(() {
+      article.isFavorite = newState;
+    });
+
+    try {
+      await ApiService.toggleArticleFavorite(article.id, newState);
+    } catch (e) {
+      setState(() {
+        article.isFavorite = !newState;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Не удалось сохранить в избранное')),
+      );
+    }
   }
 
   @override
@@ -43,135 +60,144 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
       body: Container(
         color: const Color(0xFF212121),
         padding: const EdgeInsets.all(16),
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Фоновое изображение + заголовок + иконка избранного
-              Stack(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: Image.asset(
-                      widget.article.imageUrl,
-                      width: double.infinity,
-                      height: 200,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) {
-                        return Container(
-                          width: double.infinity,
-                          height: 200,
-                          color: Colors.grey[800],
-                          child: const Center(child: Icon(Icons.image, size: 48)),
-                        );
-                      },
-                    ),
-                  ),
-                  Positioned.fill(
-                    child: Container(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(12),
-                        gradient: LinearGradient(
-                          begin: Alignment.bottomCenter,
-                          end: Alignment.topCenter,
-                          colors: [
-                            Colors.black.withOpacity(0.7),
-                            Colors.transparent,
-                          ],
+        child: FutureBuilder<ArticleDetail>(
+          future: _articleFuture,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator(color: Color(0xFFFEBC2F)));
+            }
+            if (snapshot.hasError || !snapshot.hasData) {
+              return Center(
+                child: Text(
+                  'Ошибка загрузки: ${snapshot.error}',
+                  style: const TextStyle(color: Colors.white),
+                ),
+              );
+            }
+
+            final article = snapshot.data!;
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // === ФОТО С ЗАГОЛОВКОМ СВЕРХУ ===
+                Stack(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: Image.asset(
+                        article.image, // ← локальный путь: assets/...
+                        width: double.infinity,
+                        height: 200,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) {
+                          return Container(
+                            width: double.infinity,
+                            height: 200,
+                            color: Colors.grey[800],
+                            child: const Center(child: Icon(Icons.image, color: Colors.grey)),
+                          );
+                        },
+                      ),
+                    ), /*
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.network(
+                        article.image,
+                        width: double.infinity,
+                        height: 200,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) {
+                          return Container(
+                            width: double.infinity,
+                            height: 200,
+                            color: Colors.grey[800],
+                            child: const Center(child: Icon(Icons.image, color: Colors.grey)),
+                          );
+                        },
+                      ),
+                    ), */
+                    // Градиент для читаемости
+                    Positioned.fill(
+                      child: Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12),
+                          gradient: const LinearGradient(
+                            begin: Alignment.bottomCenter,
+                            end: Alignment.topCenter,
+                            colors: [
+                              Colors.black54,
+                              Colors.black38,
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  Positioned(
-                    top: 16,
-                    left: 16,
-                    right: 48,
-                    child: Text(
-                      widget.article.title,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontFamily: 'SofiaSansCondensed',
-                        fontWeight: FontWeight.w700,
-                        fontSize: 24,
-                        color: Color(0xFFFEBC2F),
-                        height: 1.3,
+                    // Заголовок статьи — поверх изображения
+                    Positioned(
+                      top: 16,
+                      left: 16,
+                      right: 40,
+                      child: Text(
+                        article.title,
+                        textAlign: TextAlign.left,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontFamily: 'SofiaSansCondensed',
+                          fontWeight: FontWeight.w700,
+                          fontSize: 22,
+                          color: Color(0xFFFEBC2F),
+                          height: 1.2,
+                        ),
                       ),
                     ),
-                  ),
-                  Positioned(
-                    top: 8,
-                    right: 8,
-                    child: IconButton(
-                      padding: EdgeInsets.zero,
-                      visualDensity: VisualDensity.compact,
-                      icon: Icon(
-                        _isBookmarked
-                            ? Icons.bookmark
-                            : Icons.bookmark_border,
-                        color: _isBookmarked
-                            ? const Color(0xFFFEBC2F)
-                            : const Color(0xFFEEECE3),
-                        size: 24,
+                    // Иконка "избранное"
+                    Positioned(
+                      top: 12,
+                      right: 12,
+                      child: IconButton(
+                        padding: EdgeInsets.zero,
+                        visualDensity: VisualDensity.compact,
+                        icon: Icon(
+                          article.isFavorite
+                              ? Icons.bookmark
+                              : Icons.bookmark_border,
+                          color: article.isFavorite
+                              ? const Color(0xFFFEBC2F)
+                              : const Color(0xFFEEECE3),
+                          size: 24,
+                        ),
+                        onPressed: () => _toggleFavorite(article),
                       ),
-                      onPressed: () {
-                        setState(() {
-                          _isBookmarked = !_isBookmarked;
-                        });
-                      },
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 24),
-              Text(
-                'Тема декабристов, офицеров, восставших против царской власти, целевым ощущением каверзность своего вопроса. Это проблема серьезного мировоззренческого выбора, отношения к нравственным, моральным устоям, благородства и человеческой верности. Это тема высокой человеческой трагедии.',
-                style: const TextStyle(
-                  fontFamily: 'SofiaSansCondensed',
-                  fontWeight: FontWeight.w400,
-                  fontSize: 18,
-                  color: Color(0xFFDAD5C6),
-                  height: 1.5,
+                  ],
                 ),
-              ),
-              const SizedBox(height: 24),
-              Center(
-                child: Text(
-                  'Александр Пушкин',
+
+                const SizedBox(height: 20),
+
+                // === ОПИСАНИЕ ===
+                Text(
+                  article.description ?? '',
+                  textAlign: TextAlign.left,
                   style: const TextStyle(
                     fontFamily: 'SofiaSansCondensed',
-                    fontWeight: FontWeight.w700,
-                    fontSize: 21,
-                    color: Color(0xFFFEBC2F),
-                    height: 1.3,
+                    fontWeight: FontWeight.w400,
+                    fontSize: 16,
+                    color: Color(0xFFDAD5C6),
+                    height: 1.5,
                   ),
                 ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Отношения Пушкина с членами тайных кружков обросли мифами еще до Восстания 1825 года. Сразу после окончания лицея поэт был принят в литературное общество «Арзамас», где общался с будущими заговорщиками. Их социальным идеям он, безусловно, сочувствовал, да и сам славился своими антимонархическими эпиграммами и выходками, однако не готов был принимать стремления к насильственной смене власти.', 
-                style: const TextStyle(
-                  fontFamily: 'SofiaSansCondensed',
-                  fontWeight: FontWeight.w400,
-                  fontSize: 18,
-                  color: Color(0xFFDAD5C6),
-                  height: 1.5,
+
+                const SizedBox(height: 24),
+
+                // === ОСНОВНОЙ КОНТЕНТ ===
+                Expanded(
+                  child: MarkdownParser(content: article.content),
                 ),
-              ),
-              const SizedBox(height: 24),
-              Text(
-                'Существует почти анекдотический рассказ о том, что поэт, отбывавший ссылку в Михайловском, выехал в Петербург сразу после того, как узнал о смерти Александра I. Но это лишь легенда.',
-                style: const TextStyle(
-                  fontFamily: 'SofiaSansCondensed',
-                  fontWeight: FontWeight.w400,
-                  fontSize: 18,
-                  color: Color(0xFFDAD5C6),
-                  height: 1.5,
-                ),
-              ),
-              const SizedBox(height: 24), // ← добавьте отступ вниз, чтобы текст не прилипал к навигации
-            ],
-          ),
+              ],
+            );
+          },
         ),
       ),
       bottomNavigationBar: BottomNavigationBar(

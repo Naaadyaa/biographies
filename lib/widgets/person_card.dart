@@ -18,7 +18,7 @@ class WriterCard extends StatelessWidget {
     const double cardSize = 120;
     return GestureDetector(
       onTap: () {
-        // TODO: навигация к деталям
+        Navigator.pushNamed(context, '/writer_detail', arguments: writer.id);
       },
       child: Container(
         width: cardSize,
