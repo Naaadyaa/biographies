@@ -1,4 +1,3 @@
-// lib/widgets/article_card_old.dart
 import 'package:flutter/material.dart';
 import '../models/article2.dart';
 import '../services/api_services.dart';
