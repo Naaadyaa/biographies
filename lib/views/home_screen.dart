@@ -117,7 +117,7 @@ class HomeScreen extends StatelessWidget {
                             return WriterCard(
                               writer: writer,
                               onToggleFavorite: () {
-                                // Обновляем локально (в будущем — через ViewModel + API)
+                                // Обновляем локально
                                 writer.isFavorite = !writer.isFavorite;
                                 viewModel.notifyListeners(); // важно для обновления UI
                               },
@@ -202,6 +202,7 @@ class HomeScreen extends StatelessWidget {
                 ),
               ),
             );
+            break;
           case 3:
             Navigator.pushNamed(context, '/settings');
             break;

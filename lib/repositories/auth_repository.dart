@@ -1,66 +1,107 @@
 // lib/repositories/auth_repository.dart
+import 'dart:convert';
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import '../services/api_services.dart';
 
 class AuthRepository {
-  // Мок-токен
-  static const String _mockToken = 'mock_bearer_token_123';
+  static const String _baseUrl = 'http://localhost:8080/api';
 
-  // Проверяет, залогинен ли пользователь
-  Future<bool> isLoggedIn() async {
+  // Сохраняет токен в SharedPreferences
+  Future<void> _saveToken(String token) async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getString('auth_token') != null;
+    await prefs.setString('auth_token', token);
+    ApiService.setToken(token);
   }
 
-  // Вход
-  Future<String?> login(String email, String password) async {
-    // Имитация задержки
-    await Future.delayed(const Duration(milliseconds: 500));
-
-    // Проверим email/password (для демонстрации)
-    if (email == 'a@gav.com' && password == '1234') {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('auth_token', _mockToken);
-      await prefs.setString('user_email', email); // Сохраняем email
-      return _mockToken;
-    } else {
-      throw Exception('Неверный email или пароль');
-    }
-  }
-
-  // Регистрация (формальная)
-  Future<void> register(String name, String email, String password) async {
-    // Имитация задержки
-    await Future.delayed(const Duration(milliseconds: 500));
-
-    // Проверка (для демонстрации)
-    if (email.contains('@') && password.length >= 6 && name.isNotEmpty) {
-      // Сохраняем имя пользователя
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('user_name', name);
-      await prefs.setString('user_email', email);
-      // В реальной реализации тут был бы вызов API
-    } else {
-      throw Exception('Неверные данные');
-    }
-  }
-
-  // Получить токен
+  // Получает токен из SharedPreferences
   Future<String?> getToken() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString('auth_token');
   }
 
-  // Выход
+  // Проверяет, авторизован ли пользователь
+  Future<bool> isLoggedIn() async {
+    final token = await getToken();
+    if(token != null){
+      ApiService.setToken(token); // загружаем в память
+    }
+    return token != null;
+  }
+
+  // Выход из аккаунта
   Future<void> logout() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('auth_token');
-    await prefs.remove('user_email');
-    await prefs.remove('user_name');
+    ApiService.clearToken();
+    // Можно также очистить имя/email при необходимости
   }
 
-  // Получить имя пользователя (для SettingsScreen)
-  Future<String> getUserName() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString('user_name') ?? 'Гость';
+  // Авторизация
+  Future<String> login(String email, String password) async {
+    final response = await http.post(
+      Uri.parse('$_baseUrl/login'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'email': email,
+        'password': password,
+      }),
+    );
+
+    if (response.statusCode == 200) {
+      final Map<String, dynamic> data = jsonDecode(response.body);
+      final String token = data['token'];
+      await _saveToken(token);
+      return token;
+    } else {
+      throw Exception('Ошибка входа: ${response.statusCode}');
+    }
+  }
+
+  // Регистрация
+  Future<void> register(String name, String email, String password) async {
+    // 1. Регистрация
+    final registerResponse = await http.post(
+      Uri.parse('$_baseUrl/register'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'name': name,
+        'email': email,
+        'password': password,
+      }),
+    );
+
+    if (registerResponse.statusCode != 201 && registerResponse.statusCode != 200) {
+      final errorMsg = registerResponse.statusCode == 400 || registerResponse.statusCode == 422
+          ? 'Некорректные данные'
+          : 'Ошибка регистрации';
+      throw Exception(errorMsg);
+    }
+
+    // 2. Автоматический вход после регистрации
+    final loginResponse = await http.post(
+      Uri.parse('$_baseUrl/login'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'email': email,
+        'password': password,
+      }),
+    );
+
+    if (loginResponse.statusCode == 200) {
+      final data = jsonDecode(loginResponse.body);
+      final String token = data['token'];
+
+      // Сохраняем токен
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('auth_token', token);
+      await prefs.setString('user_email', email);
+      await prefs.setString('user_name', name);
+
+      // Устанавливаем токен для последующих API-запросов
+      ApiService.setToken(token);
+    } else {
+      throw Exception('Не удалось войти после регистрации');
+    }
   }
 }

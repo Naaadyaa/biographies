@@ -147,11 +147,11 @@ class MarkdownParser extends StatelessWidget {
       }
     }
 
-    return SingleChildScrollView(
-      child: Column(
+    return /* SingleChildScrollView(
+      child: */ Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: widgets,
-      ),
+      //),
     );
   }
 }

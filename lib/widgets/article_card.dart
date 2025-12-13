@@ -30,6 +30,7 @@ class ArticleCard extends StatelessWidget {
             // Картинка статьи
             ClipRRect(
               borderRadius: BorderRadius.circular(12),
+              /*
               child: Image.asset(
                 article.image,
                 width: cardWidth,
@@ -44,7 +45,8 @@ class ArticleCard extends StatelessWidget {
                   );
                 },
               ),
-              /*child: Image.network(
+               */
+              child: Image.network(
                 article.image,
                 width: cardWidth,
                 height: cardHeight,
@@ -62,11 +64,11 @@ class ArticleCard extends StatelessWidget {
                   return Container(
                     width: cardWidth,
                     height: cardHeight,
-                    color: Colors.grey[300],
+                    color: Colors.grey[700],
                     child: const Center(child: Icon(Icons.error)),
                   );
                 },
-              ), */
+              ),
             ),
             // Градиент для читаемости текста
             /*
@@ -121,7 +123,7 @@ class ArticleCard extends StatelessWidget {
                   size: 18,
                 ),
                 onPressed: () async {
-                  article.isFavorite =! article.isFavorite;
+                  //article.isFavorite =! article.isFavorite;
                   onToggleFavorite();
 
                   try {

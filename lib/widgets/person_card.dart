@@ -79,7 +79,7 @@ class WriterCard extends StatelessWidget {
                     ),
                     onPressed: () async {
                       // Меняем локальный статус
-                      writer.isFavorite =! writer.isFavorite;
+                      //writer.isFavorite =! writer.isFavorite;
                       // Вызываем обновление UI (через ViewModel или setState)
                       onToggleFavorite();
 

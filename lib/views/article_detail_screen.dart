@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../services/api_services.dart';
 import '../models/article2.dart';
 import '../widgets/markdown_parser.dart'; // ← ваш парсер с центрированием заголовков
+import '../services/reading_progress_service.dart';
 
 class ArticleDetailScreen extends StatefulWidget {
   const ArticleDetailScreen({super.key});
@@ -13,6 +14,9 @@ class ArticleDetailScreen extends StatefulWidget {
 
 class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
   late Future<ArticleDetail> _articleFuture;
+  late ScrollController _scrollController;
+  double _lastSavedProgress = 0.0;
+  bool _endReached = false;
 
   @override
   void didChangeDependencies() {
@@ -22,6 +26,52 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
       throw Exception('ArticleDetailScreen requires an int ID as argument');
     }
     _articleFuture = ApiService.fetchArticleById(args);
+    _scrollController = ScrollController();
+    _scrollController.addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+
+    final maxScroll = _scrollController.position.maxScrollExtent;
+    if (maxScroll <= 0) return;
+
+    final current = _scrollController.position.pixels;
+    final progress = current / maxScroll;
+
+    // Сохраняем прогресс (не чаще чем каждые 5%)
+    if (progress > 0.05 && _lastSavedProgress < progress - 0.05) {
+      final args = ModalRoute.of(context)?.settings.arguments as int;
+      ReadingProgressService.saveProgressArticle(args, progress);
+      _lastSavedProgress = progress;
+    }
+
+    // Достигли конца
+    if (progress >= 0.95 && !_endReached) {
+      _endReached = true;
+      final args = ModalRoute.of(context)?.settings.arguments as int;
+
+      // Отправляем на сервер (асинхронно, без await)
+      Future.microtask(() async {
+        try {
+          await ApiService.updateReadingProgress('article', args, 1.0);
+        } catch (e) {
+          debugPrint('Не удалось обновить прогресс статьи: $e');
+        }
+      });
+
+      // Сохраняем локально
+      ReadingProgressService.markAsReadArticle(args);
+
+      // Уведомление
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Статья прочитана!'),
+          backgroundColor: Colors.green.withOpacity(0.8),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        ),
+      );
+    }
   }
 
   Future<void> _toggleFavorite(ArticleDetail article) async {
@@ -43,7 +93,15 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
   }
 
   @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final args = ModalRoute.of(context)?.settings.arguments as int?;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Статья'),
@@ -77,6 +135,21 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
 
             final article = snapshot.data!;
 
+            // Восстанавливаем позицию прокрутки
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (_scrollController.hasClients && args != null) {
+                ReadingProgressService.getProgressArticle(args).then((progress) {
+                  if (progress > 0) {
+                    final target = _scrollController.position.maxScrollExtent * progress;
+                    if (target.isFinite) {
+                      _scrollController.jumpTo(target);
+                      _lastSavedProgress = progress;
+                    }
+                  }
+                });
+              }
+            });
+
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -94,7 +167,7 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
                           return Container(
                             width: double.infinity,
                             height: 200,
-                            color: Colors.grey[800],
+                            color: Colors.grey[700],
                             child: const Center(child: Icon(Icons.image, color: Colors.grey)),
                           );
                         },
@@ -193,7 +266,10 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
 
                 // === ОСНОВНОЙ КОНТЕНТ ===
                 Expanded(
-                  child: MarkdownParser(content: article.content),
+                  child: SingleChildScrollView(
+                    controller: _scrollController,
+                    child: MarkdownParser(content: article.content),
+                  ),
                 ),
               ],
             );

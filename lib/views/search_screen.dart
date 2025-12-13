@@ -5,6 +5,9 @@ import '../models/writer2.dart';
 import '../models/article2.dart';
 import '../widgets/person_card.dart';   // обновлённая карточка писателя
 import '../widgets/article_card.dart'; // обновлённая карточка статьи
+import 'package:provider/provider.dart';
+import '../viewmodels/bookmarks_viewmodel.dart';
+import '../views/bookmarks_screen.dart';
 
 enum SearchState { idle, loading, empty, results }
 
@@ -32,7 +35,8 @@ class _SearchScreenState extends State<SearchScreen> {
   String? _selectedCategory;
 
   void _performSearch(String query) async {
-    if (query.trim().isEmpty) {
+    debugPrint('-1 CATEGORY $_selectedCategory - QUERY $_searchQuery');
+    /*if (query.trim().isEmpty) {
       setState(() {
         _searchState = SearchState.idle;
         _searchQuery = '';
@@ -40,20 +44,27 @@ class _SearchScreenState extends State<SearchScreen> {
         _articles.clear();
       });
       return;
-    }
+    } */
 
     setState(() {
       _searchState = SearchState.loading;
-      _searchQuery = query;
+      if (query.trim().isEmpty){
+        _searchQuery = 'all';
+      } else{
+        _searchQuery = query;
+      }
     });
 
     try {
+      debugPrint('CATEGORY $_selectedCategory - QUERY $_searchQuery');
+      String a = _selectedCategory ?? 'all';
+      String b = _searchQuery;
+      debugPrint(' +1 CATEGORY $a - QUERY $b');
       // Получаем писателей по категории и запросу
       final writers = await ApiService.fetchWriters(
         category: _selectedCategory ?? 'all',
-        query: query,
+        query: _searchQuery,
       );
-
       // Поиск не через API. Поменять потом использование filteredWriters на writers
       final filteredWriters = writers.where((a) =>
       a.name.toLowerCase().contains(query.toLowerCase())
@@ -172,9 +183,8 @@ class _SearchScreenState extends State<SearchScreen> {
                             f.isSelected = (f.apiValue == _selectedCategory);
                           }
                         });
-                        if (_searchQuery.isNotEmpty) {
-                          _performSearch(_searchQuery);
-                        }
+                        debugPrint('_selectedCategory $_selectedCategory - _searchQuery $_searchQuery');
+                        _performSearch(_searchQuery);
                       },
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -341,7 +351,15 @@ class _SearchScreenState extends State<SearchScreen> {
               Navigator.pushReplacementNamed(context, '/');
               break;
             case 2:
-              Navigator.pushNamed(context, '/bookmarks');
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => ChangeNotifierProvider(
+                    create: (context) => BookmarksViewModel()..loadBookmarkedContent(),
+                    child: const BookmarksScreen(),
+                  ),
+                ),
+              );
               break;
             case 3:
               Navigator.pushNamed(context, '/settings');

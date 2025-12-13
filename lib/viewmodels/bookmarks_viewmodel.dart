@@ -24,8 +24,11 @@ class BookmarksViewModel with ChangeNotifier {
       final writersResponse = await ApiService.fetchWriters(category: 'all');
       final articlesResponse = await ApiService.fetchArticles();
 
-      _writers = writersResponse.where((w) => w.isFavorite).toList();
-      _articles = articlesResponse.where((a) => a.isFavorite).toList();
+      _writers = writersResponse.toList();
+      _articles = articlesResponse.toList();
+
+      //_writers = writersResponse.where((w) => w.isFavorite).toList();
+      //_articles = articlesResponse.where((a) => a.isFavorite).toList();
     } catch (e) {
       // Можно добавить обработку ошибок
       _writers = [];

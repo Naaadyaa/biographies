@@ -1,7 +1,14 @@
 // lib/views/settings_screen.dart
 import 'package:flutter/material.dart';
 import '../widgets/circular_progress_widget.dart';
-import '../repositories/auth_repository.dart'; 
+import '../repositories/auth_repository_test.dart';
+import '../services/api_services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter/foundation.dart';
+import 'package:provider/provider.dart';
+import '../viewmodels/bookmarks_viewmodel.dart';
+import '../views/bookmarks_screen.dart';
+
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -11,22 +18,69 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  String _userName = 'Юрий\nНорштейн'; // ← в две строки
+
+  String _userName = 'Загрузка...';
   bool _isDarkTheme = true;
+  int _totalArticles = 0;
+  int _readArticles = 0;
+  int _totalBiographies = 0;
+  int _readBiographies = 0;
 
-  // Данные о прочтении
-  int _totalArticles = 15;
-  int _readArticles = 7;
-  double get _readProgress => _readArticles / _totalArticles;
-
-  int _totalBiographies = 20;
-  int _readBiographies = 13;
-  double get _biographyProgress => _readBiographies / _totalBiographies;
+  double get _readProgress => _totalArticles > 0 ? _readArticles / _totalArticles : 0.0;
+  double get _biographyProgress => _totalBiographies > 0 ? _readBiographies / _totalBiographies : 0.0;
 
   @override
   void initState() {
     super.initState();
     _isDarkTheme = true;
+    _loadData();
+  }
+
+  Future<void> _loadData() async {
+    final prefs = await SharedPreferences.getInstance();
+
+    // 1. Имя и email
+    final name = prefs.getString('user_name') ?? 'Гость';
+    final email = prefs.getString('user_email') ?? '';
+    setState(() {
+      _userName = email.isEmpty ? name : '$name\n$email';
+    });
+
+    // 2. Общее количество материалов
+    try {
+      // 3. Подсчёт прочитанных из SharedPreferences
+      final keys = prefs.getKeys();
+      int readArticles = 0;
+      int readBiographies = 0;
+
+      for (final key in keys) {
+        if (key.startsWith('a_')) {
+          final progress = prefs.getDouble(key) ?? 0.0;
+          if (progress >= 0.95) readArticles++;
+        } else if (key.startsWith('w_')) {
+          final progress = prefs.getDouble(key) ?? 0.0;
+          if (progress >= 0.95) readBiographies++;
+        }
+      }
+      debugPrint('PROGRESS $readBiographies $readArticles');
+      final articles = await ApiService.fetchArticles();
+      final writers = await ApiService.fetchWriters(category: 'all');
+
+      setState(() {
+        _totalArticles = articles.length;
+        _readArticles = readArticles;
+        _totalBiographies = writers.length;
+        _readBiographies = readBiographies;
+      });
+    } catch (e) {
+      // При ошибке API — оставляем 0
+      setState(() {
+        _totalArticles = 0;
+        //_readArticles = 0;
+        _totalBiographies = 0;
+        //_readBiographies = 0;
+      });
+    }
   }
 
   @override
@@ -318,7 +372,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
               Navigator.pushReplacementNamed(context, '/search');
               break;
             case 2:
-              Navigator.pushReplacementNamed(context, '/bookmarks');
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => ChangeNotifierProvider(
+                    create: (context) => BookmarksViewModel()..loadBookmarkedContent(),
+                    child: const BookmarksScreen(),
+                  ),
+                ),
+              );
               break;
             case 3:
               break;

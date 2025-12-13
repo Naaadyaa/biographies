@@ -2,15 +2,16 @@ import 'package:http/http.dart' as http;
 import 'dart:convert';
 import '../models/writer2.dart';
 import '../models/article2.dart';
+import 'package:flutter/foundation.dart';
 
 class ApiService {
-  static const String baseUrl = 'http://localhost:8080/api';
+  static const String baseUrl = 'http://87.120.107.112:6580/api';
   static String? _token;
 
   static Map<String, String> get headers {
     return {
-      'Authorization': 'Bearer $_token',
-      'Content-Type': 'application/json',
+      "Authorization": '$_token',
+      //'Content-Type': 'application/json',
     };
   }
 
@@ -29,9 +30,99 @@ class ApiService {
     _token = null;
   }
 
+  // ================ АВТОРИЗАЦИЯ ================
+  static Future<String> login(String email, String password) async {
+    debugPrint('CODEEEEEE');
+    final response = await http.post(
+      Uri.parse('$baseUrl/login'),
+      headers: {"Content-Type": "application/json"},
+      body: jsonEncode({
+        "email": email,
+        "password": password,
+      }),
+    );
+
+    debugPrint('CODEEEEEE $response.statusCode');
+    if (response.statusCode == 200) {
+      final data = jsonDecode(response.body);
+      final String token = data['token'];
+      return token;
+    } else {
+      return "BearerToken";
+      final errorMsg = response.statusCode == 401
+          ? 'Неверный email или пароль'
+          : 'Ошибка входа';
+      throw Exception(errorMsg);
+    }
+  }
+
+  // ================ РЕГИСТРАЦИЯ ================
+  static Future<String> register(String name, String email, String password) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/register'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'name': name,
+        'email': email,
+        'password': password,
+      }),
+    );
+
+    if (response.statusCode == 201 || response.statusCode == 200) {
+      final data = jsonDecode(response.body);
+      final String token = data['token'];
+      return token;
+    } else {
+      // Популярные коды ошибок
+      if (response.statusCode == 409 || response.statusCode == 400) {
+        throw Exception('Пользователь с таким email уже существует');
+      } else {
+        throw Exception('Ошибка регистрации');
+      }
+    }
+  }
+
   // Writers
   static Future<List<Writer>> fetchWriters({String? category, String? query}) async {
+    if(category == 'all') category = null;
+    if(query == 'all') query = null;
+    debugPrint('fetchWriters CATEGORY $category - QUERY $query');
+    /*final uri = Uri.parse('$baseUrl/writers').replace(
+      queryParameters: {
+        if (category != null) 'category': category,
+        if (query != null) 'q': query,
+      },
+    ); */
+
+    final uri = Uri.parse('$baseUrl/writers');
+    final response = await http.get(uri, headers: headers);
+    if (response.statusCode == 200) {
+      final dynamic data = json.decode(response.body);
+      List<dynamic> writersJson;
+
+      if (data is List) {
+        // Нормальный случай: пришёл массив
+        writersJson = data;
+      } else if (data is Map) {
+        // Пришёл один объект — оборачиваем в список
+        writersJson = [data];
+      } else {
+        writersJson = [];
+      }
+
+      final List<Writer> writers = writersJson
+          .map((item) => Writer.fromJson(item as Map<String, dynamic>))
+          .toList();
+
+      debugPrint('📥 GOOD $writers');
+      return writers;
+    } else {
+      debugPrint('📥 FAIL');
+      throw Exception("Failed to load writers: ${response.statusCode}");
+    }
+
     // Заглушка
+    /*
     if( category != null) {
       return [
         Writer(
@@ -68,35 +159,20 @@ class ApiService {
     } else {
       throw Exception("Failed to load writers");
     }
-
-    /*
-    var url = '$baseUrl/writers';
-    var params = <String, String>{};
-
-    if (category != null) params['category'] = category;
-    if (query != null) params['q'] = query;
-
-    if (params.isNotEmpty) {
-      url += '?${Uri.encodeQueryComponent(params)}';
-    }
-
-    final response = await http.get(Uri.parse(url), headers: headers);
-
-    if (response.statusCode == 200) {
-      List<dynamic> body = json.decode(response.body);
-      List<Writer> writers = body
-          .map((dynamic item) => Writer.fromJson(item))
-          .toList();
-      return writers;
-    } else {
-      throw Exception("Failed to load writers: ${response.statusCode}");
-    }
-    */
+  */
   }
 
   static Future<WriterDetail> fetchWriterById(int id) async {
+    final response = await http.get(Uri.parse('$baseUrl/writers/$id'), headers: headers);
+    if (response.statusCode == 200) {
+      debugPrint('WRITER BY ID DATA GOoOoOD');
+      return WriterDetail.fromJson(json.decode(response.body));
+    } else {
+      throw Exception("Failed to load writer: ${response.statusCode}");
+    }
     // Заглушка
     // Пример: возвращаем фиксированные данные для конкретного ID
+    /*
     if (id == 101) {
       return WriterDetail(
         id: 101,
@@ -139,7 +215,7 @@ class ApiService {
         occupation: "Поэтесса, переводчица",
         image: "assets/tsvetaeva.jpg",
         isFavorite: false,
-        content: "# Марина Цветаева: поэзия как стихия\n\nЦветаева — одна из величайших поэтесс XX века, чьё творчество отличается страстностью, музыкальностью и предельной искренностью.\n\n#Жизнь и изгнание\n\nРодилась в Москве в семье профессора и пианистки. С 16 лет публиковалась. После революции муж, Сергей Эфрон, эмигрировал, и она последовала за ним в 1922 году. Жила в Берлине, Праге, Париже.\n\n## Трагедия возвращения\n\nВ 1939 году вернулась в СССР. Муж и дочь были арестованы, сын — на фронте. Осталась одна, в нищете и забвении. Покончила с собой в Елабуге.\n\nЕё стихи — о любви, изгнании, одиночестве, поэтическом призвании.\n\n> «Имя твоё — птица в руке, / Имя твоё — льдинка на языке»",
+        content: "# Марина Цветаева: поэзия как стихия\n\nЦветаева — одна из величайших поэтесс XX века, чьё творчество отличается страстностью, музыкальностью и предельной искренностью.\n\n#Жизнь и изгнание\n\nРодилась в Москве в семье профессора и пианистки. С 16 лет публиковалась. После революции муж, Сергей Эфрон, эмигрировал, и она последовала за ним в 1922 году. Жила в Берлине, Праге, Париже.\n\n## Трагедия возвращения\n\nВ 1939 году вернулась в СССР. Муж и дочь были арестованы, сын — на фронте. Осталась одна, в нищете и забвении. Покончила с собой в Елабуге.\n\nЕё стихи — о любви, изгнании, одиночестве, поэтическом призвании.\n\n> «Имя твоё — птица в руке, / Имя твоё — льдинка на языке» # Марина Цветаева: поэзия как стихия\n\nЦветаева — одна из величайших поэтесс XX века, чьё творчество отличается страстностью, музыкальностью и предельной искренностью.\n\n#Жизнь и изгнание\n\nРодилась в Москве в семье профессора и пианистки. С 16 лет публиковалась. После революции муж, Сергей Эфрон, эмигрировал, и она последовала за ним в 1922 году. Жила в Берлине, Праге, Париже.\n\n## Трагедия возвращения\n\nВ 1939 году вернулась в СССР. Муж и дочь были арестованы, сын — на фронте. Осталась одна, в нищете и забвении. Покончила с собой в Елабуге.\n\nЕё стихи — о любви, изгнании, одиночестве, поэтическом призвании.\n\n> «Имя твоё — птица в руке, / Имя твоё — льдинка на языке»",
       );
     } if (id == 105) {
       return WriterDetail(
@@ -154,20 +230,13 @@ class ApiService {
       );
     }
     throw Exception("Writer not found");
+    */
 
-    /*
-    final response = await http.get(Uri.parse('$baseUrl/writers/$id'), headers: headers);
-
-    if (response.statusCode == 200) {
-      return WriterDetail.fromJson(json.decode(response.body));
-    } else {
-      throw Exception("Failed to load writer: ${response.statusCode}");
-    }
-     */
   }
 
   // Articles
   static Future<List<Article>> fetchArticles() async {
+    /*
     return [
       Article(
         id: 201,
@@ -191,22 +260,36 @@ class ApiService {
           isFavorite: false
       ),
     ];
-    /*
+    */
     final response = await http.get(Uri.parse('$baseUrl/articles'), headers: headers);
 
     if (response.statusCode == 200) {
-      List<dynamic> body = json.decode(response.body);
-      List<Article> articles = body
-          .map((dynamic item) => Article.fromJson(item))
+      final dynamic data = json.decode(response.body);
+      List<dynamic> articleJson;
+
+      if (data is List) {
+        // Нормальный случай: пришёл массив
+        articleJson = data;
+      } else if (data is Map) {
+        // Пришёл один объект — оборачиваем в список
+        articleJson = [data];
+      } else {
+        articleJson = [];
+      }
+
+      final List<Article> articles = articleJson
+          .map((item) => Article.fromJson(item as Map<String, dynamic>))
           .toList();
+
+      debugPrint('📥 GOOD $articles');
       return articles;
     } else {
       throw Exception("Failed to load articles: ${response.statusCode}");
     }
-     */
   }
 
   static Future<ArticleDetail> fetchArticleById(int id) async {
+    /*
     if (id == 201) {
       return ArticleDetail(
         id: 201,
@@ -214,7 +297,7 @@ class ApiService {
         description: "Рассказываем о теме благородства и человеческой верности",
         image: 'assets/1.jpg',
         isFavorite: true,
-        content: "# Как поэты относились к Восстанию декабристов?\nТема **декабристов**, офицеров, восставших против царской власти, цепляет душу каверзностью своего вопроса. Это проблема серьезного мировоззренческого выбора, отношения к нравственным, моральным устоям, благородству и человеческой верности. Эта тема высокой человеческой трагедии.\n> «Свобода — это не только право, но и долг»\n## Александр Пушкин\nОтношения Пушкина с членами тайных кружков обросли мифами еще до восстановления 1825 года. Сразу после окончания лицея поэт был принят в литературное общество «Арзамас», где общался с будущими заговорщиками. Их социальным идеям он, безусловно, сочувствовал, да и сам сблизился своими антинародническими эпиграммами и выхихожками, однако не готов был принять стремления к насильственной смене власти.\nСуществует почти анекдотический рассказ о том, что поэт, отбывавший ссылку в Михайловском, выехал в Петербург сразу после того, как узнал о смерти...",
+        content: "# Как поэты относились к Восстанию декабристов?\nТема **декабристов**, офицеров, восставших против царской власти, цепляет душу каверзностью своего вопроса. Это проблема серьезного мировоззренческого выбора, отношения к нравственным, моральным устоям, благородству и человеческой верности. Эта тема высокой человеческой трагедии.\n> «Свобода — это не только право, но и долг»\n## Александр Пушкин\nОтношения Пушкина с членами тайных кружков обросли мифами еще до восстановления 1825 года. Сразу после окончания лицея поэт был принят в литературное общество «Арзамас», где общался с будущими заговорщиками. Их социальным идеям он, безусловно, сочувствовал, да и сам сблизился своими антинародническими эпиграммами и выхихожками, однако не готов был принять стремления к насильственной смене власти.\nСуществует почти анекдотический рассказ о том, что поэт, отбывавший ссылку в Михайловском, выехал в Петербург сразу после того, как узнал о смерти... # Как поэты относились к Восстанию декабристов?\nТема **декабристов**, офицеров, восставших против царской власти, цепляет душу каверзностью своего вопроса. Это проблема серьезного мировоззренческого выбора, отношения к нравственным, моральным устоям, благородству и человеческой верности. Эта тема высокой человеческой трагедии.\n> «Свобода — это не только право, но и долг»\n## Александр Пушкин\nОтношения Пушкина с членами тайных кружков обросли мифами еще до восстановления 1825 года. Сразу после окончания лицея поэт был принят в литературное общество «Арзамас», где общался с будущими заговорщиками. Их социальным идеям он, безусловно, сочувствовал, да и сам сблизился своими антинародническими эпиграммами и выхихожками, однако не готов был принять стремления к насильственной смене власти.\nСуществует почти анекдотический рассказ о том, что поэт, отбывавший ссылку в Михайловском, выехал в Петербург сразу после того, как узнал о смерти... # Как поэты относились к Восстанию декабристов?\nТема **декабристов**, офицеров, восставших против царской власти, цепляет душу каверзностью своего вопроса. Это проблема серьезного мировоззренческого выбора, отношения к нравственным, моральным устоям, благородству и человеческой верности. Эта тема высокой человеческой трагедии.\n> «Свобода — это не только право, но и долг»\n## Александр Пушкин\nОтношения Пушкина с членами тайных кружков обросли мифами еще до восстановления 1825 года. Сразу после окончания лицея поэт был принят в литературное общество «Арзамас», где общался с будущими заговорщиками. Их социальным идеям он, безусловно, сочувствовал, да и сам сблизился своими антинародническими эпиграммами и выхихожками, однако не готов был принять стремления к насильственной смене власти.\nСуществует почти анекдотический рассказ о том, что поэт, отбывавший ссылку в Михайловском, выехал в Петербург сразу после того, как узнал о смерти... # Как поэты относились к Восстанию декабристов?\nТема **декабристов**, офицеров, восставших против царской власти, цепляет душу каверзностью своего вопроса. Это проблема серьезного мировоззренческого выбора, отношения к нравственным, моральным устоям, благородству и человеческой верности. Эта тема высокой человеческой трагедии.\n> «Свобода — это не только право, но и долг»\n## Александр Пушкин\nОтношения Пушкина с членами тайных кружков обросли мифами еще до восстановления 1825 года. Сразу после окончания лицея поэт был принят в литературное общество «Арзамас», где общался с будущими заговорщиками. Их социальным идеям он, безусловно, сочувствовал, да и сам сблизился своими антинародническими эпиграммами и выхихожками, однако не готов был принять стремления к насильственной смене власти.\nСуществует почти анекдотический рассказ о том, что поэт, отбывавший ссылку в Михайловском, выехал в Петербург сразу после того, как узнал о смерти...",
       );
     } else if (id == 202) {
       return ArticleDetail(
@@ -227,15 +310,15 @@ class ApiService {
       );
     }
     throw Exception("Article not found");
-    /*
+     */
     final response = await http.get(Uri.parse('$baseUrl/articles/$id'), headers: headers);
 
     if (response.statusCode == 200) {
+      debugPrint('ARTICLE BY ID DATA GOoOoOD');
       return ArticleDetail.fromJson(json.decode(response.body));
     } else {
       throw Exception("Failed to load article: ${response.statusCode}");
     }
-     */
   }
 
   // Обновление статуса "избранное" для писателя
@@ -267,5 +350,90 @@ class ApiService {
       throw Exception('Failed to update article favorite status');
     }
     */
+  }
+
+  // Получение всего прогресса при входе
+  static Future<Map<String, double>> fetchReadingProgress() async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/user/reading-progress'),
+      headers: headers,
+    );
+    if (response.statusCode == 200) {
+      final Map<String, dynamic> data = json.decode(response.body);
+      // Ожидается: { "writers": { "101": 0.8, "102": 1.0 }, "articles": { "201": 0.5 } }
+      final Map<String, double> flat = {};
+      if (data['writers'] != null) {
+        (data['writers'] as Map).forEach((key, value) {
+          flat['w_$key'] = (value as num).toDouble();
+        });
+      }
+      if (data['articles'] != null) {
+        (data['articles'] as Map).forEach((key, value) {
+          flat['a_$key'] = (value as num).toDouble();
+        });
+      }
+      return flat;
+    } else {
+      //Заглушка временная
+      final Map<String, dynamic> data = { "writers": { "101": 0.8, "102": 1.0 }, "articles": { "201": 0.5 } };
+      final Map<String, double> flat = {};
+      if (data['writers'] != null) {
+        (data['writers'] as Map).forEach((key, value) {
+          flat['w_$key'] = (value as num).toDouble();
+        });
+      }
+      if (data['articles'] != null) {
+        (data['articles'] as Map).forEach((key, value) {
+          flat['a_$key'] = (value as num).toDouble();
+        });
+      }
+      return flat;
+      throw Exception('Не удалось загрузить прогресс чтения');
+    }
+  }
+
+// Отправка одного прогресса (при достижении 1.0 или выходе)
+  static Future<void> updateReadingProgress(String type, int id, double progress) async {
+    final body = jsonEncode({
+      'type': type, // 'writer' или 'article'
+      'id': id,
+      'progress': progress,
+    });
+    final response = await http.post(
+      Uri.parse('$baseUrl/user/reading-progress'),
+      headers: headers,
+      body: body,
+    );
+    if (response.statusCode != 200) {
+      throw Exception('Не удалось обновить прогресс');
+    }
+  }
+
+// Отправка всего прогресса при выходе
+  static Future<void> syncAllReadingProgress(Map<String, double> progressMap) async {
+    final writers = <String, double>{};
+    final articles = <String, double>{};
+
+    progressMap.forEach((key, value) {
+      if (key.startsWith('w_')) {
+        writers[key.substring(2)] = value;
+      } else if (key.startsWith('a_')) {
+        articles[key.substring(2)] = value;
+      }
+    });
+
+    final body = jsonEncode({
+      'writers': writers,
+      'articles': articles,
+    });
+
+    final response = await http.post(
+      Uri.parse('$baseUrl/user/reading-progress/bulk'),
+      headers: headers,
+      body: body,
+    );
+    if (response.statusCode != 200) {
+      throw Exception('Не удалось синхронизировать прогресс');
+    }
   }
 }

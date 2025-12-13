@@ -15,10 +15,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _passwordController = TextEditingController();
   final _authRepo = AuthRepository();
   bool _isLoading = false;
+  bool _obscurePassword = true; // ← по умолчанию скрыт
 
   void _register() async {
     setState(() => _isLoading = true);
-
     try {
       if (_emailController.text.contains('@') &&
           _passwordController.text.length >= 6 &&
@@ -28,18 +28,30 @@ class _RegisterScreenState extends State<RegisterScreen> {
           _emailController.text,
           _passwordController.text,
         );
-        // Успешно: показать сообщение и вернуться на вход
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Аккаунт создан!')),
         );
-        // Вернуться на экран входа
         Navigator.pushReplacementNamed(context, '/login');
       } else {
         throw Exception('Проверьте данные');
       }
     } catch (e) {
+      // Всплывающее окно с ошибкой — как на фото
+      // Всплывающее окно с ошибкой
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Ошибка: $e')),
+        SnackBar(
+          backgroundColor: Colors.red.withOpacity(0.5), // прозрачность
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(25), // закруглённые края
+          ),
+          content: Text(
+            'Ошибка: $e',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 16,
+            ),
+          ),
+        ),
       );
     } finally {
       setState(() => _isLoading = false);
@@ -49,12 +61,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      resizeToAvoidBottomInset: true, // ← ВАЖНО: позволяет избежать подпрыгивания фона
+      resizeToAvoidBottomInset: true,
       body: Container(
         color: const Color(0xFF1E1E1E),
         child: Stack(
           children: [
-            // Фоновое изображение (как в макете)
             Positioned.fill(
               child: Image.asset(
                 'assets/fon.png', // ← используем то же изображение
@@ -67,15 +78,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 color: Colors.black.withOpacity(0.6),
               ),
             ),
-            // Контент (обернут в SingleChildScrollView для избежания подпрыгивания)
+
+            // Контент — начинается от верха, но не перекрывается фоном
             Padding(
-                padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(16),
+              //child: SingleChildScrollView(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const SizedBox(height: 80), // отступ сверху
+                    const SizedBox(height: 80),
                     Padding(
-                      padding: const EdgeInsets.only(left: 20), // ← Смещение текста правее
+                      padding: const EdgeInsets.only(left: 20),
                       child: Text(
                         'Регистрация',
                         style: const TextStyle(
@@ -86,158 +99,160 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 60), // ← Увеличенный отступ до полей
-                    Padding(
-                      padding: const EdgeInsets.only(left: 0), // ← Поля тоже правее
-                      child: TextField(
-                        controller: _nameController,
-                        decoration: InputDecoration(
-                          hintText: 'Имя', // ← Подсказка внутри
-                          hintStyle: const TextStyle(
-                            fontFamily: 'SofiaSansCondensed',
-                            fontSize: 16,
-                            color: Color(0xFFDAD5C6),
-                          ),
-                          filled: true,
-                          fillColor: const Color.fromARGB(68, 165, 152, 123),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(20),
-                            borderSide: BorderSide.none,
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(20),
-                            borderSide: const BorderSide(color: Color(0xFFFEBC2F), width: 2),
-                          ),
-                        ),
-                        style: const TextStyle(
+
+                    const SizedBox(height: 60),
+                    TextField(
+                      autofocus: true,
+                      controller: _nameController,
+                      decoration: InputDecoration(
+                        hintText: 'Имя',
+                        hintStyle: const TextStyle(
                           fontFamily: 'SofiaSansCondensed',
                           fontSize: 16,
                           color: Color(0xFFDAD5C6),
                         ),
+                        filled: true,
+                        fillColor: const Color.fromARGB(68, 165, 152, 123),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(20),
+                          borderSide: BorderSide.none,
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(20),
+                          borderSide: const BorderSide(color: Color(0xFFFEBC2F), width: 2),
+                        ),
+                      ),
+                      style: const TextStyle(
+                        fontFamily: 'SofiaSansCondensed',
+                        fontSize: 16,
+                        color: Color(0xFFDAD5C6),
                       ),
                     ),
                     const SizedBox(height: 16),
-                    Padding(
-                      padding: const EdgeInsets.only(left: 0), // ← Поля правее
-                      child: TextField(
-                        controller: _emailController,
-                        decoration: InputDecoration(
-                          hintText: 'Почта', // ← Подсказка внутри
-                          hintStyle: const TextStyle(
-                            fontFamily: 'SofiaSansCondensed',
-                            fontSize: 16,
-                            color: Color(0xFFDAD5C6),
-                          ),
-                          filled: true,
-                          fillColor: const Color.fromARGB(68, 165, 152, 123),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(20),
-                            borderSide: BorderSide.none,
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(20),
-                            borderSide: const BorderSide(color: Color(0xFFFEBC2F), width: 2),
-                          ),
-                        ),
-                        style: const TextStyle(
+                    TextField(
+                      controller: _emailController,
+                      decoration: InputDecoration(
+                        hintText: 'Почта',
+                        hintStyle: const TextStyle(
                           fontFamily: 'SofiaSansCondensed',
                           fontSize: 16,
                           color: Color(0xFFDAD5C6),
                         ),
+                        filled: true,
+                        fillColor: const Color.fromARGB(68, 165, 152, 123),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(20),
+                          borderSide: BorderSide.none,
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(20),
+                          borderSide: const BorderSide(color: Color(0xFFFEBC2F), width: 2),
+                        ),
+                      ),
+                      style: const TextStyle(
+                        fontFamily: 'SofiaSansCondensed',
+                        fontSize: 16,
+                        color: Color(0xFFDAD5C6),
                       ),
                     ),
                     const SizedBox(height: 16),
-                    Padding(
-                      padding: const EdgeInsets.only(left: 0), // ← Поля правее
-                      child: TextField(
-                        controller: _passwordController,
-                        decoration: InputDecoration(
-                          hintText: 'Пароль', // ← Подсказка внутри
-                          hintStyle: const TextStyle(
-                            fontFamily: 'SofiaSansCondensed',
-                            fontSize: 16,
-                            color: Color(0xFFDAD5C6),
-                          ),
-                          filled: true,
-                          fillColor: const Color.fromARGB(68, 165, 152, 123),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(20),
-                            borderSide: BorderSide.none,
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(20),
-                            borderSide: const BorderSide(color: Color(0xFFFEBC2F), width: 2),
-                          ),
-                        ),
-                        obscureText: true,
-                        style: const TextStyle(
+                    TextField(
+                      controller: _passwordController,
+                      obscureText: _obscurePassword,
+                      decoration: InputDecoration(
+                        hintText: 'Пароль',
+                        hintStyle: const TextStyle(
                           fontFamily: 'SofiaSansCondensed',
                           fontSize: 16,
                           color: Color(0xFFDAD5C6),
                         ),
+                        filled: true,
+                        fillColor: const Color.fromARGB(68, 165, 152, 123),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(20),
+                          borderSide: BorderSide.none,
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(20),
+                          borderSide: const BorderSide(color: Color(0xFFFEBC2F), width: 2),
+                        ),
+                        // Иконка глаза
+                        suffixIcon: IconButton(
+                          onPressed: () {
+                            setState(() {
+                              _obscurePassword = !_obscurePassword;
+                            });
+                          },
+                          icon: Icon(
+                            _obscurePassword ? Icons.visibility_off : Icons.visibility,
+                            color: const Color(0xFFDAD5C6),
+                          ),
+                        ),
+                      ),
+                      //obscureText: true,
+                      style: const TextStyle(
+                        fontFamily: 'SofiaSansCondensed',
+                        fontSize: 16,
+                        color: Color(0xFFDAD5C6),
                       ),
                     ),
                     const SizedBox(height: 24),
-                    Padding(
-                      padding: const EdgeInsets.only(left: 0), // ← Кнопка правее
-                      child: SizedBox(
-                        width: 360, // ← Ширина как у полей (примерно)
-                        height: 50, // ← Высота как у полей
-                        child: ElevatedButton(
-                          onPressed: _isLoading ? null : _register,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFFFEBC2F),
-                            foregroundColor: Colors.black,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(20),
-                            ),
+
+                    SizedBox(
+                      width: 360,
+                      height: 50,
+                      child: ElevatedButton(
+                        onPressed: _isLoading ? null : _register,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFFFEBC2F),
+                          foregroundColor: Colors.black,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(20),
                           ),
-                          child: _isLoading
-                              ? const CircularProgressIndicator()
-                              : const Text(
-                                  'Зарегистрироваться',
-                                  style: TextStyle(
-                                    fontSize: 24, // ← Шрифт увеличен до 24
-                                    fontWeight: FontWeight.w700,
-                                    fontFamily: 'SofiaSansCondensed',
-                                  ),
-                                ),
+                        ),
+                        child: _isLoading
+                            ? const CircularProgressIndicator()
+                            : const Text(
+                          'Зарегистрироваться',
+                          style: TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.w700,
+                            fontFamily: 'SofiaSansCondensed',
+                          ),
                         ),
                       ),
                     ),
                     const SizedBox(height: 6),
-                    Padding(
-                      padding: const EdgeInsets.only(left: 2), // ← "Уже есть аккаунт?" слева
-                      child: Row(
-                        children: [
-                          Text(
-                            'Уже есть аккаунт?',
-                            style: const TextStyle(
+
+                    Row(
+                      children: [
+                        const Text(
+                          'Уже есть аккаунт?',
+                          style: TextStyle(
+                            fontFamily: 'SofiaSansCondensed',
+                            fontSize: 16,
+                            color: Color(0xFFDAD5C6),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () {
+                            Navigator.pop(context);
+                          },
+                          child: const Text(
+                            'Войти',
+                            style: TextStyle(
                               fontFamily: 'SofiaSansCondensed',
                               fontSize: 16,
-                              color: Color(0xFFDAD5C6),
+                              color: Color(0xFFFEBC2F),
                             ),
                           ),
-                          TextButton(
-                            onPressed: () {
-                              Navigator.pop(context); // ← вернуться на LoginScreen
-                            },
-                            child: const Text(
-                              'Войти',
-                              style: TextStyle(
-                                fontFamily: 'SofiaSansCondensed',
-                                fontSize: 16,
-                                color: Color(0xFFFEBC2F),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ),
-            
+             // ),
+            ),
           ],
         ),
       ),

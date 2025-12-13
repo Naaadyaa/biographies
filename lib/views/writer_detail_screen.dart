@@ -2,7 +2,8 @@
 import 'package:flutter/material.dart';
 import '../services/api_services.dart';
 import '../models/writer2.dart';
-import '../widgets/markdown_parser.dart'; // ← наш парсер
+import '../widgets/markdown_parser.dart'; // парсер
+import '../services/reading_progress_service.dart';
 
 class WriterDetailScreen extends StatefulWidget {
   const WriterDetailScreen({super.key});
@@ -13,6 +14,9 @@ class WriterDetailScreen extends StatefulWidget {
 
 class _WriterDetailScreenState extends State<WriterDetailScreen> {
   late Future<WriterDetail> _writerFuture;
+  late ScrollController _scrollController;
+  double _lastSavedProgress = 0.0;
+  bool _endReached = false;
 
   @override
   void didChangeDependencies() {
@@ -22,6 +26,49 @@ class _WriterDetailScreenState extends State<WriterDetailScreen> {
       throw Exception('WriterDetailScreen requires an int ID as argument');
     }
     _writerFuture = ApiService.fetchWriterById(args);
+    _scrollController = ScrollController();
+    _scrollController.addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+
+    final maxScroll = _scrollController.position.maxScrollExtent;
+    if (maxScroll <= 0) return;
+
+    final current = _scrollController.position.pixels;
+    final progress = current / maxScroll;
+
+    // Сохраняем прогресс (не чаще чем каждые 5%)
+    if (progress > 0.05 && _lastSavedProgress < progress - 0.05) {
+      final args = ModalRoute.of(context)?.settings.arguments as int;
+      ReadingProgressService.saveProgressWriter(args, progress);
+      _lastSavedProgress = progress;
+    }
+
+    // Достигли конца
+    if (progress >= 0.95 && !_endReached) {
+      _endReached = true;
+      final args = ModalRoute.of(context)?.settings.arguments as int;
+      // Отправляем на сервер
+      Future.microtask(() async {
+        try {
+          await ApiService.updateReadingProgress('writer', args, 1.0);
+        } catch (e) {
+          debugPrint('Не удалось обновить прогресс биографии: $e');
+        }
+      });
+
+      ReadingProgressService.markAsReadWriter(args);
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Материал прочитан!'),
+          backgroundColor: Colors.green.withOpacity(0.8),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        ),
+      );
+    }
   }
 
   Future<void> _toggleFavorite(WriterDetail writer) async {
@@ -44,7 +91,15 @@ class _WriterDetailScreenState extends State<WriterDetailScreen> {
   }
 
   @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final args = ModalRoute.of(context)?.settings.arguments as int?;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Биография'),
@@ -77,6 +132,21 @@ class _WriterDetailScreenState extends State<WriterDetailScreen> {
             }
 
             final writer = snapshot.data!;
+
+            // После первой отрисовки восстанавливаем позицию
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (_scrollController.hasClients && args != null) {
+                ReadingProgressService.getProgressWriter(args).then((progress) {
+                  if (progress > 0) {
+                    final target = _scrollController.position.maxScrollExtent * progress;
+                    if (target.isFinite) {
+                      _scrollController.jumpTo(target);
+                      _lastSavedProgress = progress;
+                    }
+                  }
+                });
+              }
+            });
 
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -202,7 +272,10 @@ class _WriterDetailScreenState extends State<WriterDetailScreen> {
 
                 // Парсинг контента
                 Expanded(
-                  child: MarkdownParser(content: writer.content),
+                  child: SingleChildScrollView(
+                    controller: _scrollController,
+                    child: MarkdownParser(content: writer.content),
+                  ),
                 ),
               ],
             );

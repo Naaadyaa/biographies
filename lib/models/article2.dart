@@ -15,11 +15,11 @@ class Article {
 
   factory Article.fromJson(Map<String, dynamic> json) {
     return Article(
-      id: json['id'],
-      title: json['title'],
-      description: json['description'],
-      image: json['image'],
-      isFavorite: json['isFavorite'],
+      id: json['ID'],
+      title: json['Title'],
+      description: json['Description'],
+      image: json['CoverURL'],
+      isFavorite: json['IsFavorite'],
     );
   }
 }
@@ -31,6 +31,7 @@ class ArticleDetail {
   final String image;
   bool isFavorite;
   final String content;
+  double progress;
 
   ArticleDetail({
     required this.id,
@@ -39,16 +40,18 @@ class ArticleDetail {
     required this.image,
     required this.isFavorite,
     required this.content,
+    this.progress = 0.0, // по умолчанию не прочитан
   });
 
   factory ArticleDetail.fromJson(Map<String, dynamic> json) {
     return ArticleDetail(
-      id: json['id'],
-      title: json['title'],
-      description: json['description'],
-      image: json['image'],
-      isFavorite: json['isFavorite'],
-      content: json['content'],
+      id: json['ID'],
+      title: json['Title'],
+      description: json['Description'],
+      image: json['CoverURL'],
+      isFavorite: json['IsFavorite'],
+      content: json['Content'],
+      //progress: json['progress'],
     );
   }
 }
