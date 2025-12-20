@@ -1,3 +1,5 @@
+import 'package:biographies_app/viewmodels/home_view_model.dart';
+import 'package:biographies_app/views/home_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/writer2.dart';
@@ -114,7 +116,18 @@ class BookmarksScreen extends StatelessWidget {
         currentIndex: 2,
         onTap: (index) {
           switch (index) {
-            case 0: Navigator.pushReplacementNamed(context, '/'); break;
+            case 0:
+              //Navigator.pushReplacementNamed(context, '/'); break;
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => ChangeNotifierProvider(
+                    create: (context) => HomeViewModel()..loadData(),
+                    child: const HomeScreen(),
+                  ),
+                ),
+              );
+              break;
             case 1: Navigator.pushReplacementNamed(context, '/search'); break;
             case 2: break;
             case 3: Navigator.pushReplacementNamed(context, '/settings'); break;

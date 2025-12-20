@@ -1,6 +1,9 @@
+import 'package:biographies_app/views/article_detail_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../models/article2.dart';
 import '../services/api_services.dart';
+import '../viewmodels/home_view_model.dart';
 
 class ArticleCard extends StatelessWidget {
   final Article article;
@@ -19,7 +22,16 @@ class ArticleCard extends StatelessWidget {
 
     return GestureDetector(
       onTap: () {
-        Navigator.pushNamed(context, '/article_detail', arguments: article.id);
+        //Navigator.pushNamed(context, '/article_detail', arguments: article.id);
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => ArticleDetailScreen(articleId: article.id),
+          ),
+        ).then((_) {
+          // После возврата — перезагрузить данные на HomeScreen
+          Provider.of<HomeViewModel>(context, listen: false).loadData();
+        });
       },
       child: Container(
         width: cardWidth,
@@ -131,7 +143,7 @@ class ArticleCard extends StatelessWidget {
                       article.isFavorite,
                     );
                   } catch (e) {
-                    article.isFavorite =! article.isFavorite;
+                    //article.isFavorite =! article.isFavorite;
                     onToggleFavorite();
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(content: Text('Не удалось сохранить в избранное')),

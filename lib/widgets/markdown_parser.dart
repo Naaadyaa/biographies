@@ -4,16 +4,32 @@ import 'package:flutter/material.dart';
 class MarkdownParser extends StatelessWidget {
   final String content;
 
+
   const MarkdownParser({super.key, required this.content});
 
   @override
   Widget build(BuildContext context) {
-    final lines = content.split('\n');
+    debugPrint('FIRST VIEW $content');
+    String normalized = content.replaceAll('\\n', '\n');
+    //normalized = "Осип Мандельштам: голос поэта в эпоху страха\n\nОсип Эмильевич Мандельштам (1891–1938) — один из величайших русских поэтов Серебряного века, чьё творчество стало символом художественной свободы и мужественного сопротивления тоталитаризму.\n\n#Жизнь и творчество\n\nРодившийся в Варшаве в семье еврейского торговца, Мандельштам с ранних лет проявил тягу к литературе и философии. Он учился в Париже, Гейдельберге, а затем в Петербургском университете, где начал активно участвовать в литературной жизни. В 1913 году вышел его первый сборник стихов «Камень»,";
+
+    final lines = normalized.split('\n');
     final widgets = <Widget>[];
+    debugPrint('$lines');
+    if (lines.isEmpty) {
+      print('Список пуст');
+    }
+
+    if (lines.isNotEmpty) {
+      print('В списке есть элементы');
+      for (final line in lines){
+        debugPrint('$line');
+      }
+    }
 
     for (final line in lines) {
       final trimmed = line.trim();
-
+      //debugPrint('$trimmed');
       if (trimmed.isEmpty) {
         // Пропускаем пустые строки
         continue;
@@ -112,7 +128,8 @@ class MarkdownParser extends StatelessWidget {
           widgets.add(Center(
             child: ClipRRect(
               borderRadius: BorderRadius.circular(8),
-              child: Image.asset(
+
+              child: Image.network(
                 path,
                 fit: BoxFit.fitHeight,
                 width: double.infinity,
@@ -146,7 +163,7 @@ class MarkdownParser extends StatelessWidget {
         widgets.add(const SizedBox(height: 16));
       }
     }
-
+    debugPrint('Конец Паресра');
     return /* SingleChildScrollView(
       child: */ Column(
         crossAxisAlignment: CrossAxisAlignment.start,

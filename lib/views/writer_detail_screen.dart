@@ -1,12 +1,17 @@
 // lib/views/writer_detail_screen.dart
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../services/api_services.dart';
 import '../models/writer2.dart';
-import '../widgets/markdown_parser.dart'; // парсер
+import '../viewmodels/bookmarks_viewmodel.dart';
+import '../viewmodels/home_view_model.dart';
+import '../widgets/markdown_parser.dart';
 import '../services/reading_progress_service.dart';
+import 'bookmarks_screen.dart';
 
 class WriterDetailScreen extends StatefulWidget {
-  const WriterDetailScreen({super.key});
+  final int writerId;
+  const WriterDetailScreen({Key? key, required this.writerId}) : super(key: key);
 
   @override
   State<WriterDetailScreen> createState() => _WriterDetailScreenState();
@@ -19,74 +24,74 @@ class _WriterDetailScreenState extends State<WriterDetailScreen> {
   bool _endReached = false;
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final args = ModalRoute.of(context)?.settings.arguments;
-    if (args is! int) {
-      throw Exception('WriterDetailScreen requires an int ID as argument');
-    }
-    _writerFuture = ApiService.fetchWriterById(args);
-    _scrollController = ScrollController();
-    _scrollController.addListener(_onScroll);
+  void initState() {
+    super.initState();
+    _writerFuture = ApiService.fetchWriterById(widget.writerId);
+    _scrollController = ScrollController()..addListener(_onScroll);
   }
 
   void _onScroll() {
     if (!_scrollController.hasClients) return;
-
     final maxScroll = _scrollController.position.maxScrollExtent;
     if (maxScroll <= 0) return;
 
     final current = _scrollController.position.pixels;
     final progress = current / maxScroll;
 
-    // Сохраняем прогресс (не чаще чем каждые 5%)
+    // Сохраняем прогресс локально (не чаще чем каждые 5%)
     if (progress > 0.05 && _lastSavedProgress < progress - 0.05) {
-      final args = ModalRoute.of(context)?.settings.arguments as int;
-      ReadingProgressService.saveProgressWriter(args, progress);
+      ReadingProgressService.saveProgressWriter(widget.writerId, progress);
       _lastSavedProgress = progress;
     }
 
-    // Достигли конца
+    // Достигли конца — помечаем как прочитано
     if (progress >= 0.95 && !_endReached) {
       _endReached = true;
-      final args = ModalRoute.of(context)?.settings.arguments as int;
+      ReadingProgressService.markAsReadWriter(widget.writerId);
+
       // Отправляем на сервер
       Future.microtask(() async {
         try {
-          await ApiService.updateReadingProgress('writer', args, 1.0);
+          await ApiService.updateReadingProgress('writer', widget.writerId, 1.0);
         } catch (e) {
           debugPrint('Не удалось обновить прогресс биографии: $e');
         }
       });
 
-      ReadingProgressService.markAsReadWriter(args);
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Материал прочитан!'),
-          backgroundColor: Colors.green.withOpacity(0.8),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text('Материал прочитан!'),
+            backgroundColor: Colors.green.withOpacity(0.8),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+        );
+      }
     }
   }
 
   Future<void> _toggleFavorite(WriterDetail writer) async {
-    final newState = !writer.isFavorite;
+    final homeViewModel = Provider.of<HomeViewModel>(context, listen: false);
+    homeViewModel.toggleWriterFavorite(writer.id);
+
+    // Обновляем локально (для мгновенного отклика)
     setState(() {
-      writer.isFavorite = newState;
+      writer.isFavorite = !writer.isFavorite;
     });
 
+    // Синхронизируем с сервером
     try {
-      await ApiService.toggleWriterFavorite(writer.id, newState);
+      await ApiService.toggleWriterFavorite(writer.id, writer.isFavorite);
     } catch (e) {
-      // Откат при ошибке
+      // Откатываем при ошибке
       setState(() {
-        writer.isFavorite = !newState;
+        writer.isFavorite = !writer.isFavorite;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Не удалось сохранить в избранное')),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Не удалось сохранить в избранное')),
+        );
+      }
     }
   }
 
@@ -99,7 +104,6 @@ class _WriterDetailScreenState extends State<WriterDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final args = ModalRoute.of(context)?.settings.arguments as int?;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Биография'),
@@ -133,11 +137,11 @@ class _WriterDetailScreenState extends State<WriterDetailScreen> {
 
             final writer = snapshot.data!;
 
-            // После первой отрисовки восстанавливаем позицию
+            // Восстанавливаем позицию прокрутки после отрисовки
             WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (_scrollController.hasClients && args != null) {
-                ReadingProgressService.getProgressWriter(args).then((progress) {
-                  if (progress > 0) {
+              if (_scrollController.hasClients) {
+                ReadingProgressService.getProgressWriter(widget.writerId).then((progress) {
+                  if (progress > 0 && _scrollController.hasClients) {
                     final target = _scrollController.position.maxScrollExtent * progress;
                     if (target.isFinite) {
                       _scrollController.jumpTo(target);
@@ -160,21 +164,6 @@ class _WriterDetailScreenState extends State<WriterDetailScreen> {
                         children: [
                           ClipRRect(
                             borderRadius: BorderRadius.circular(8),
-                            child: Image.asset(
-                              writer.image,
-                              width: 160,
-                              height: 160,
-                              fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) {
-                                return Container(
-                                  width: 160,
-                                  height: 160,
-                                  color: Colors.grey[800],
-                                  child: const Icon(Icons.person, size: 48, color: Colors.grey),
-                                );
-                              },
-                            ),
-                            /*
                             child: Image.network(
                               writer.image,
                               width: 160,
@@ -188,7 +177,7 @@ class _WriterDetailScreenState extends State<WriterDetailScreen> {
                                   child: const Icon(Icons.person, size: 48, color: Colors.grey),
                                 );
                               },
-                            ), */
+                            ),
                           ),
                           const SizedBox(width: 16),
                           Expanded(
@@ -222,7 +211,6 @@ class _WriterDetailScreenState extends State<WriterDetailScreen> {
                                 const SizedBox(height: 4),
                                 Text(
                                   writer.country,
-                                  maxLines: 1,
                                   style: const TextStyle(
                                     fontFamily: 'SofiaSansCondensed',
                                     fontWeight: FontWeight.w400,
@@ -233,7 +221,6 @@ class _WriterDetailScreenState extends State<WriterDetailScreen> {
                                 ),
                                 Text(
                                   writer.lifespan,
-                                  maxLines: 1,
                                   style: const TextStyle(
                                     fontFamily: 'SofiaSansCondensed',
                                     fontWeight: FontWeight.w400,
@@ -269,8 +256,6 @@ class _WriterDetailScreenState extends State<WriterDetailScreen> {
                   ],
                 ),
                 const SizedBox(height: 24),
-
-                // Парсинг контента
                 Expanded(
                   child: SingleChildScrollView(
                     controller: _scrollController,
@@ -293,7 +278,15 @@ class _WriterDetailScreenState extends State<WriterDetailScreen> {
               Navigator.pushNamed(context, '/search');
               break;
             case 2:
-              Navigator.pushNamed(context, '/bookmarks');
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => ChangeNotifierProvider(
+                    create: (context) => BookmarksViewModel()..loadBookmarkedContent(),
+                    child: const BookmarksScreen(),
+                  ),
+                ),
+              );
               break;
             case 3:
               Navigator.pushNamed(context, '/settings');

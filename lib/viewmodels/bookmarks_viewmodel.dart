@@ -24,11 +24,11 @@ class BookmarksViewModel with ChangeNotifier {
       final writersResponse = await ApiService.fetchWriters(category: 'all');
       final articlesResponse = await ApiService.fetchArticles();
 
-      _writers = writersResponse.toList();
-      _articles = articlesResponse.toList();
+      //_writers = writersResponse.toList();
+      //_articles = articlesResponse.toList();
 
-      //_writers = writersResponse.where((w) => w.isFavorite).toList();
-      //_articles = articlesResponse.where((a) => a.isFavorite).toList();
+      _writers = writersResponse.where((w) => w.isFavorite).toList();
+      _articles = articlesResponse.where((a) => a.isFavorite).toList();
     } catch (e) {
       // Можно добавить обработку ошибок
       _writers = [];
@@ -41,16 +41,26 @@ class BookmarksViewModel with ChangeNotifier {
 
   // Метод для обновления статуса "избранное" у писателя
   Future<void> toggleWriterFavorite(int writerId) async {
+    final index = _writers.indexWhere((w) => w.id == writerId);
+    if (index == -1) return; // не найден — выходим
+    // Удаляем из списка, потому что больше не избранный
+    _writers.removeAt(index);
+    /*
     final writer = _writers.firstWhere((w) => w.id == writerId, orElse: () => throw Exception('Writer not found'));
     writer.isFavorite = !writer.isFavorite;
+     */
     notifyListeners();
-    // Здесь можно добавить вызов API для сохранения на сервере
   }
 
   // Аналогично для статьи
   Future<void> toggleArticleFavorite(int articleId) async {
+    final index = _articles.indexWhere((a) => a.id == articleId);
+    if (index == -1) return;
+    _articles.removeAt(index);
+    /*
     final article = _articles.firstWhere((a) => a.id == articleId, orElse: () => throw Exception('Article not found'));
     article.isFavorite = !article.isFavorite;
+     */
     notifyListeners();
   }
 }

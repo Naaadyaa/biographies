@@ -19,18 +19,29 @@ class AuthRepository {
   Future<String> login(String email, String password) async {
     try {
       // 1. Авторизация
+      final authData = await ApiService.login(email, password);
+      final String token = authData['token']!;
+      final String userName = authData['userName']!;
+      final String userEmail = authData['userEmail']!;
+      /*
       final token = await ApiService.login(email, password);
       debugPrint('TOKEN $token');
+       */
       ApiService.setToken(token); // ← устанавливаем токен в память для последующих запросов
 
       // 2. Загрузка прогресса
       final progressMap = await ApiService.fetchReadingProgress();
-      debugPrint('АГРУЗКА ПРОГРЕССА ШАГ 2 $progressMap');
+      debugPrint('ЗАГРУЗКА ПРОГРЕССА ШАГ 2 $progressMap');
 
       // 3. Сохранение токена и прогресса
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('auth_token', token);
-      await prefs.setString('user_email', email);
+      await prefs.setString('user_email', userEmail);
+      await prefs.setString('user_name', userName);
+
+      debugPrint('TOKEN: $token');
+      debugPrint('USER NAME: $userName');
+      debugPrint('USER EMAIL: $userEmail');
       // Сохраняем прогресс в SharedPreferences
       for (final entry in progressMap.entries) {
         await prefs.setDouble('${entry.key}', entry.value);
@@ -61,6 +72,7 @@ class AuthRepository {
       await prefs.setString('user_email', email);
       await prefs.setString('user_name', name);
       ApiService.setToken(token); // ← устанавливаем токен в память
+      //final data = ApiService.login(email, password);
     } catch (e) {
       throw Exception(e.toString());
     }

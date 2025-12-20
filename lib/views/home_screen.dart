@@ -13,6 +13,7 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final viewModel = Provider.of<HomeViewModel>(context);
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
@@ -117,7 +118,6 @@ class HomeScreen extends StatelessWidget {
                             return WriterCard(
                               writer: writer,
                               onToggleFavorite: () {
-                                // Обновляем локально
                                 writer.isFavorite = !writer.isFavorite;
                                 viewModel.notifyListeners(); // важно для обновления UI
                               },

@@ -1,7 +1,13 @@
 // lib/widgets/writer_card_new.dart
+import 'package:biographies_app/views/writer_detail_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../models/writer2.dart';
 import '../services/api_services.dart';
+import 'package:http/http.dart' as http;
+import 'package:flutter/foundation.dart';
+
+import '../viewmodels/home_view_model.dart';
 
 class WriterCard extends StatelessWidget {
   final Writer writer;
@@ -18,7 +24,16 @@ class WriterCard extends StatelessWidget {
     const double cardSize = 120;
     return GestureDetector(
       onTap: () {
-        Navigator.pushNamed(context, '/writer_detail', arguments: writer.id);
+        //Navigator.pushNamed(context, '/writer_detail', arguments: writer.id);
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => WriterDetailScreen(writerId: writer.id),
+          ),
+        ).then((_) {
+          // После возврата — перезагрузить данные на HomeScreen
+          Provider.of<HomeViewModel>(context, listen: false).loadData();
+        });
       },
       child: Container(
         width: cardSize,
@@ -35,6 +50,7 @@ class WriterCard extends StatelessWidget {
                       Colors.black.withOpacity(0.3),
                       BlendMode.darken,
                     ),
+                    /*
                     child: Image.asset(
                       writer.image,
                       width: cardSize,
@@ -49,13 +65,16 @@ class WriterCard extends StatelessWidget {
                         );
                       },
                     ),
-                    /*
+
+                     */
+
                     child: Image.network(
                       writer.image,
                       width: cardSize,
                       height: cardSize,
                       fit: BoxFit.cover,
                       errorBuilder: (context, error, stackTrace) {
+                        debugPrint('PICTURE ERROR $error');
                         return Container(
                           width: cardSize,
                           height: cardSize,
@@ -63,7 +82,7 @@ class WriterCard extends StatelessWidget {
                           child: const Center(child: Icon(Icons.person, size: 48)),
                         );
                       },
-                    ), */
+                    ),
                   ),
                 ),
                 Positioned(
@@ -82,7 +101,6 @@ class WriterCard extends StatelessWidget {
                       //writer.isFavorite =! writer.isFavorite;
                       // Вызываем обновление UI (через ViewModel или setState)
                       onToggleFavorite();
-
                       // Отправляем запрос к API
                       try {
                         await ApiService.toggleWriterFavorite(
@@ -91,7 +109,7 @@ class WriterCard extends StatelessWidget {
                       );
                       } catch (e) {
                         // При ошибке — возвращаем старое значение
-                        writer.isFavorite =! writer.isFavorite;
+                        //writer.isFavorite = !writer.isFavorite;
                         onToggleFavorite();
                         // Можно показать Snackbar
                         ScaffoldMessenger.of(context).showSnackBar(
@@ -113,7 +131,7 @@ class WriterCard extends StatelessWidget {
                 fontWeight: FontWeight.w400,
                 fontSize: 16,
                 color: Color(0xFFDAD5C6),
-                height: 1.2,
+                height: 1.0,
               ),
             ),
           ],

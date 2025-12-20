@@ -3,13 +3,16 @@ import 'package:flutter/material.dart';
 import '../services/api_services.dart'; // ApiService
 import '../models/writer2.dart';
 import '../models/article2.dart';
+import '../viewmodels/home_view_model.dart';
 import '../widgets/person_card.dart';   // обновлённая карточка писателя
 import '../widgets/article_card.dart'; // обновлённая карточка статьи
 import 'package:provider/provider.dart';
 import '../viewmodels/bookmarks_viewmodel.dart';
 import '../views/bookmarks_screen.dart';
+import 'home_screen.dart';
 
 enum SearchState { idle, loading, empty, results }
+enum FiltersState { loading, loaded, error }
 
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key});
@@ -20,54 +23,131 @@ class SearchScreen extends StatefulWidget {
 
 class _SearchScreenState extends State<SearchScreen> {
   SearchState _searchState = SearchState.idle;
+  FiltersState _filtersState = FiltersState.loading;
   List<Writer> _writers = [];
   List<Article> _articles = [];
   String _searchQuery = '';
+  Map<String, int> _counts = {'articles': 0, 'writers': 0};
+  bool _isLoading = false;
+  String? _error;
 
   // --- ФИЛЬТРЫ ---
-  final List<Filter> _filters = [
-    Filter(name: 'Поэты', apiValue: 'poets'),
-    Filter(name: 'Учёные', apiValue: 'scientists'),
-    Filter(name: 'Актёры', apiValue: 'actors'),
-    Filter(name: 'Музыканты', apiValue: 'musicians'),
-  ];
-
+  List<Filter> _filters = [];
   String? _selectedCategory;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadFilters();
+  }
+
+  // Загрузка фильтров из API
+  void _loadFilters() async {
+    setState(() {
+      _filtersState = FiltersState.loading;
+    });
+
+    try {
+      final tags = await ApiService.fetchSearchTags();
+
+      // Преобразуем полученные теги в фильтры
+      final filters = tags.map((tag) => Filter(
+        name: _capitalizeFirstLetter(tag),
+        apiValue: tag,
+        isSelected: false,
+      )).toList();
+
+      setState(() {
+        _filters = filters;
+        _filtersState = FiltersState.loaded;
+      });
+    } catch (e) {
+      print('Ошибка загрузки фильтров: $e');
+      setState(() {
+        _filtersState = FiltersState.error;
+        _filters = []; // Оставляем пустой список
+      });
+    }
+  }
+
+  // Вспомогательная функция для форматирования названия
+  String _capitalizeFirstLetter(String text) {
+    if (text.isEmpty) return text;
+    return text[0].toUpperCase() + text.substring(1);
+  }
 
   void _performSearch(String query) async {
     debugPrint('-1 CATEGORY $_selectedCategory - QUERY $_searchQuery');
-    /*if (query.trim().isEmpty) {
-      setState(() {
-        _searchState = SearchState.idle;
-        _searchQuery = '';
-        _writers.clear();
-        _articles.clear();
-      });
-      return;
-    } */
 
     setState(() {
       _searchState = SearchState.loading;
-      if (query.trim().isEmpty){
+      if (query.trim().isEmpty) {
         _searchQuery = 'all';
-      } else{
+      } else {
         _searchQuery = query;
       }
     });
-
     try {
       debugPrint('CATEGORY $_selectedCategory - QUERY $_searchQuery');
       String a = _selectedCategory ?? 'all';
       String b = _searchQuery;
       debugPrint(' +1 CATEGORY $a - QUERY $b');
+      // Используем новую функцию для получения всех данных
+      final Map<String, dynamic> searchResult = await ApiService.fetchSearch(
+        category: _selectedCategory,
+        query: _searchQuery,
+      );
+
+      if (searchResult['success'] == true) {
+        setState(() {
+          _writers = searchResult['writers'] as List<Writer>;
+          _articles = searchResult['articles'] as List<Article>;
+          _counts = searchResult['counts'] as Map<String, int>;
+          _searchState = (_writers.isEmpty && _articles.isEmpty)
+              ? SearchState.empty
+              : SearchState.results;
+        });
+
+        debugPrint('Поиск завершен успешно:');
+        debugPrint('  - Найдено авторов: ${_writers.length}');
+        debugPrint('  - Найдено статей: ${_articles.length}');
+        debugPrint('  - Счетчики: $_counts');
+      } else {
+        setState(() {
+          _error = searchResult['error'] as String? ?? 'Ошибка поиска';
+          _writers = [];
+          _articles = [];
+          _searchState = (_writers.isEmpty && _articles.isEmpty)
+              ? SearchState.empty
+              : SearchState.results;
+        });
+      }
+    } catch (e) {
+      setState(() {
+        _error = 'Ошибка при выполнении поиска: $e';
+        _writers = [];
+        _articles = [];
+        _searchState = SearchState.empty;
+      });
+      debugPrint('Ошибка в _performSearch: $e');
+    } finally {
+      setState(() {
+        if (query.trim().isEmpty) _searchState = SearchState.idle;
+        _isLoading = false;
+      });
+    }
+
+      //Старая заглушка
+      /*
       // Получаем писателей по категории и запросу
       final writers = await ApiService.fetchWriters(
         category: _selectedCategory ?? 'all',
         query: _searchQuery,
       );
+
       // Поиск не через API. Поменять потом использование filteredWriters на writers
       final filteredWriters = writers.where((a) =>
-      a.name.toLowerCase().contains(query.toLowerCase())
+          a.name.toLowerCase().contains(query.toLowerCase())
       ).toList();
 
       // Для статей пока используем общий список
@@ -79,7 +159,6 @@ class _SearchScreenState extends State<SearchScreen> {
       ).toList();
 
       setState(() {
-        //_writers = writers;
         _writers = filteredWriters;
         _articles = filteredArticles;
         _searchState = (_writers.isEmpty && _articles.isEmpty)
@@ -87,12 +166,15 @@ class _SearchScreenState extends State<SearchScreen> {
             : SearchState.results;
       });
     } catch (e) {
+      print('Ошибка поиска: $e');
       setState(() {
         _searchState = SearchState.empty;
         _writers = [];
         _articles = [];
       });
     }
+
+       */
   }
 
   @override
@@ -164,55 +246,101 @@ class _SearchScreenState extends State<SearchScreen> {
               ),
             ),
             const SizedBox(height: 12),
-            SizedBox(
-              height: 44,
-              child: ListView.builder(
-                scrollDirection: Axis.horizontal,
-                itemCount: _filters.length,
-                itemBuilder: (context, index) {
-                  final filter = _filters[index];
-                  return Padding(
-                    padding: EdgeInsets.only(right: index == _filters.length - 1 ? 0 : 12),
-                    child: GestureDetector(
-                      onTap: () {
-                        setState(() {
-                          _selectedCategory = filter.isSelected
-                              ? null
-                              : filter.apiValue;
-                          for (var f in _filters) {
-                            f.isSelected = (f.apiValue == _selectedCategory);
-                          }
-                        });
-                        debugPrint('_selectedCategory $_selectedCategory - _searchQuery $_searchQuery');
-                        _performSearch(_searchQuery);
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: filter.isSelected
-                              ? const Color(0xFFFEBC2F)
-                              : const Color(0xFF333333),
-                          borderRadius: BorderRadius.circular(22),
-                        ),
-                        child: Center(
-                          child: Text(
-                            filter.name,
-                            style: TextStyle(
-                              fontFamily: 'SofiaSansCondensed',
-                              fontSize: 18,
-                              fontWeight: filter.isSelected ? FontWeight.w700 : FontWeight.w400,
+
+            // Отображение состояния загрузки фильтров
+            if (_filtersState == FiltersState.loading)
+              SizedBox(
+                height: 44,
+                child: Center(
+                  child: SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: const Color(0xFFFEBC2F),
+                    ),
+                  ),
+                ),
+              )
+            else if (_filtersState == FiltersState.error)
+              SizedBox(
+                height: 44,
+                child: Center(
+                  child: Text(
+                    'Ошибка загрузки категорий',
+                    style: TextStyle(
+                      fontFamily: 'SofiaSansCondensed',
+                      fontSize: 16,
+                      color: const Color(0xFFFEBC2F),
+                    ),
+                  ),
+                ),
+              )
+            else if (_filters.isNotEmpty)
+                SizedBox(
+                  height: 44,
+                  child: ListView.builder(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: _filters.length,
+                    itemBuilder: (context, index) {
+                      final filter = _filters[index];
+                      return Padding(
+                        padding: EdgeInsets.only(right: index == _filters.length - 1 ? 0 : 12),
+                        child: GestureDetector(
+                          onTap: () {
+                            setState(() {
+                              _selectedCategory = filter.isSelected
+                                  ? null
+                                  : filter.apiValue;
+                              for (var f in _filters) {
+                                f.isSelected = (f.apiValue == _selectedCategory);
+                              }
+                            });
+                            debugPrint('_selectedCategory $_selectedCategory - _searchQuery $_searchQuery');
+                            _performSearch(_searchQuery);
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                            decoration: BoxDecoration(
                               color: filter.isSelected
-                                  ? const Color(0xFF1E1E1E)
-                                  : const Color(0xFFDAD5C6),
+                                  ? const Color(0xFFFEBC2F)
+                                  : const Color(0xFF333333),
+                              borderRadius: BorderRadius.circular(22),
+                            ),
+                            child: Center(
+                              child: Text(
+                                filter.name,
+                                style: TextStyle(
+                                  fontFamily: 'SofiaSansCondensed',
+                                  fontSize: 18,
+                                  fontWeight: filter.isSelected ? FontWeight.w700 : FontWeight.w400,
+                                  color: filter.isSelected
+                                      ? const Color(0xFF1E1E1E)
+                                      : const Color(0xFFDAD5C6),
+                                ),
+                              ),
                             ),
                           ),
                         ),
+                      );
+                    },
+                  ),
+                )
+              else
+                SizedBox(
+                  height: 44,
+                  child: Center(
+                    child: Text(
+                      'Нет доступных категорий',
+                      style: TextStyle(
+                        fontFamily: 'SofiaSansCondensed',
+                        fontSize: 16,
+                        color: const Color(0xFFFEBC2F),
                       ),
                     ),
-                  );
-                },
-              ),
-            ),
+                  ),
+                ),
+
             const SizedBox(height: 24),
 
             // ПУСТО (ничего не введено)
@@ -255,7 +383,7 @@ class _SearchScreenState extends State<SearchScreen> {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'По запросу «$_searchQuery» ничего не найдено',
+                        'По запросу «$_searchQuery | $_selectedCategory» ничего не найдено',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontFamily: 'SofiaSansCondensed',
@@ -348,7 +476,15 @@ class _SearchScreenState extends State<SearchScreen> {
         onTap: (index) {
           switch (index) {
             case 0:
-              Navigator.pushReplacementNamed(context, '/');
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => ChangeNotifierProvider(
+                    create: (context) => HomeViewModel()..loadData(),
+                    child: const HomeScreen(),
+                  ),
+                ),
+              );
               break;
             case 2:
               Navigator.pushReplacement(

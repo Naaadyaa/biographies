@@ -11,7 +11,7 @@ import 'views/article_detail_screen.dart';
 import 'models/article2.dart';
 import 'views/register_screen.dart';  
 import 'views/login_screen.dart';  
-import 'repositories/auth_repository.dart';
+import 'repositories/auth_repository_test.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -55,11 +55,44 @@ class MyApp extends StatelessWidget {
         '/': (context) => const HomeScreen(),
         '/login': (context) => const LoginScreen(),
         '/register': (context) => const RegisterScreen(),
-        '/writer_detail': (context) => const WriterDetailScreen(),
-        '/article_detail': (context) => const ArticleDetailScreen(),
+        //'/writer_detail': (context) => const WriterDetailScreen(),
+        //'/article_detail': (context) => const ArticleDetailScreen(),
         '/search': (context) => const SearchScreen(),
         '/bookmarks': (context) => const BookmarksScreen(),
         '/settings': (context) => const SettingsScreen(),
+      },
+      onGenerateRoute: (settings) {
+        switch (settings.name) {
+          case '/writer_detail':
+            final args = settings.arguments;
+            if (args is int) {
+              return MaterialPageRoute(
+                builder: (context) => WriterDetailScreen(writerId: args),
+              );
+            }
+            // Если аргументы неверного типа — можно показать ошибку
+            return MaterialPageRoute(
+              builder: (context) => const Scaffold(
+                body: Center(child: Text('Неверный ID писателя')),
+              ),
+            );
+        // Аналогично для article_detail, если нужно
+
+          case '/article_detail':
+            final args = settings.arguments;
+            if (args is int) {
+              return MaterialPageRoute(
+                builder: (context) => ArticleDetailScreen(articleId: args),
+              );
+            }
+            return MaterialPageRoute(
+              builder: (context) => const Scaffold(
+                body: Center(child: Text('Неверный ID статьи')),
+              ),
+            );
+          default:
+            return null; // маршруты из `routes` обрабатываются автоматически
+        }
       },
     );
   }

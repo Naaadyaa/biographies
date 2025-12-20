@@ -5,7 +5,7 @@ import '../models/article2.dart';
 import 'package:flutter/foundation.dart';
 
 class ApiService {
-  static const String baseUrl = 'http://87.120.107.112:6580/api';
+  static const String baseUrl = 'http://87.120.107.112:6890/api';
   static String? _token;
 
   static Map<String, String> get headers {
@@ -31,10 +31,13 @@ class ApiService {
   }
 
   // ================ АВТОРИЗАЦИЯ ================
-  static Future<String> login(String email, String password) async {
+  static Future<Map<String, String>> login(String email, String password) async {
     debugPrint('CODEEEEEE');
+
+    //return "eyJhbGciOiJ";
+
     final response = await http.post(
-      Uri.parse('$baseUrl/login'),
+      Uri.parse('$baseUrl/auth/login'),
       headers: {"Content-Type": "application/json"},
       body: jsonEncode({
         "email": email,
@@ -46,9 +49,17 @@ class ApiService {
     if (response.statusCode == 200) {
       final data = jsonDecode(response.body);
       final String token = data['token'];
-      return token;
+      final userData = data['user'];
+
+      final String userName = userData['name'];
+      final String userEmail = userData['email'];
+
+      return {
+        'userName': userName,
+        'userEmail': userEmail,
+        'token': token,
+      };
     } else {
-      return "BearerToken";
       final errorMsg = response.statusCode == 401
           ? 'Неверный email или пароль'
           : 'Ошибка входа';
@@ -59,7 +70,7 @@ class ApiService {
   // ================ РЕГИСТРАЦИЯ ================
   static Future<String> register(String name, String email, String password) async {
     final response = await http.post(
-      Uri.parse('$baseUrl/register'),
+      Uri.parse('$baseUrl/auth/register'),
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({
         'name': name,
@@ -75,8 +86,10 @@ class ApiService {
     } else {
       // Популярные коды ошибок
       if (response.statusCode == 409 || response.statusCode == 400) {
+
         throw Exception('Пользователь с таким email уже существует');
       } else {
+        print(response.body);
         throw Exception('Ошибка регистрации');
       }
     }
@@ -84,16 +97,6 @@ class ApiService {
 
   // Writers
   static Future<List<Writer>> fetchWriters({String? category, String? query}) async {
-    if(category == 'all') category = null;
-    if(query == 'all') query = null;
-    debugPrint('fetchWriters CATEGORY $category - QUERY $query');
-    /*final uri = Uri.parse('$baseUrl/writers').replace(
-      queryParameters: {
-        if (category != null) 'category': category,
-        if (query != null) 'q': query,
-      },
-    ); */
-
     final uri = Uri.parse('$baseUrl/writers');
     final response = await http.get(uri, headers: headers);
     if (response.statusCode == 200) {
@@ -120,21 +123,20 @@ class ApiService {
       debugPrint('📥 FAIL');
       throw Exception("Failed to load writers: ${response.statusCode}");
     }
-
     // Заглушка
-    /*
+/*
     if( category != null) {
       return [
         Writer(
           id: 101,
-          name: "Осип Мандельштам",
-          image: 'assets/osip.jpg',
+          name: "Осирррррррп Мандельштам",
+          image: "https://upload.wikimedia.org/wikipedia/commons/4/40/Mandelshtam17.jpg",
           isFavorite: false,
         ),
         Writer(
           id: 102,
           name: "Борис Рыжий",
-          image: 'assets/ruziy.jpg',
+          image: 'https://kulturologia.ru/files/u18476/koshka-2.jpg',
           isFavorite: true,
         ),
         Writer(
@@ -159,11 +161,11 @@ class ApiService {
     } else {
       throw Exception("Failed to load writers");
     }
-  */
+*/
   }
 
   static Future<WriterDetail> fetchWriterById(int id) async {
-    final response = await http.get(Uri.parse('$baseUrl/writers/$id'), headers: headers);
+    final response = await http.get(Uri.parse('$baseUrl/writers/$id/bio'), headers: headers);
     if (response.statusCode == 200) {
       debugPrint('WRITER BY ID DATA GOoOoOD');
       return WriterDetail.fromJson(json.decode(response.body));
@@ -172,71 +174,71 @@ class ApiService {
     }
     // Заглушка
     // Пример: возвращаем фиксированные данные для конкретного ID
-    /*
+/*
     if (id == 101) {
       return WriterDetail(
-        id: 101,
-        name: "Осип Мандельштам",
-        lifespan: "14.01.1891 - 27.12.1938",
-        country: "Российская Империя",
-        occupation: "Поэт",
-        image: "assets/osip.jpg",
-        isFavorite: false,
-        content: "# Осип Мандельштам: голос поэта в эпоху страха\n\nОсип Эмильевич Мандельштам (1891–1938) — один из величайших русских поэтов Серебряного века, чьё творчество стало символом художественной свободы и мужественного сопротивления тоталитаризму.\n\n#Жизнь и творчество\n\nРодившийся в Варшаве в семье еврейского торговца, Мандельштам с ранних лет проявил тягу к литературе и философии. Он учился в Париже, Гейдельберге, а затем в Петербургском университете, где начал активно участвовать в литературной жизни. В 1913 году вышел его первый сборник стихов «Камень», положивший начало его признанию как одного из лидеров акмеистского движения — направления, противопоставлявшего символизму ясность формы, конкретность образов и внимание к земной реальности.\n\n## Поэзия и эпоха\n\nМандельштам не стремился к политической публицистике, но его стихи постоянно звучали как вызов эпохе. Особенно известна его «Сталинская эпиграмма» (1933), в которой он с беспрецедентной отвагой обличил культ личности вождя. Это стихотворение стало роковым: арест, ссылка, повторный арест и гибель поэта в транзитном лагере под Владивостоком в 1938 году.\n\nНесмотря на преследования, Мандельштам продолжал писать даже в изгнании. Его поздние стихи — пронзительные, обнажённые, полные трагического предчувствия — вошли в историю русской литературы как свидетельство силы духа и верности слову.\n\n## Наследие\n\nПосле смерти Мандельштама его творчество долгое время оставалось под запретом. Благодаря героическим усилиям его жены, Надежды Яковлевны, многие стихи и прозаические тексты были сохранены и позже опубликованы за рубежом, а в СССР — только в период «оттепели» и позже.\n\nСегодня Осип Мандельштам воспринимается не только как поэт, но и как моральный ориентир — пример того, как искусство может противостоять тирании, даже ценой собственной жизни.\n\n> «Из детских слёз и слюны \n> Я творю мою державу...» \n> — Осип Мандельштам",
+          id: 101,
+          name: "Иисус Христос",
+          lifespan: "ок. 4 г. до н.э. – ок. 30-33 г. н.э.",
+          country: "Римская провинция Иудея",
+          occupation: "Религиозный лидер",
+          image: "https://kulturologia.ru/files/u18476/koshka-2.jpg",
+          //image: "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0c/Sistine_Chapel_-_Healing_of_the_leper.jpg/800px-Sistine_Chapel_-_Healing_of_the_leper.jpg",
+          isFavorite: false,
+          content: "# Иисус Христос: основатель христианства\n\n![](https://upload.wikimedia.org/wikipedia/commons/thumb/0/0c/Sistine_Chapel_-_Healing_of_the_leper.jpg/800px-Sistine_Chapel_-_Healing_of_the_leper.jpg)\n\nЦентральная фигура христианства, чье учение о любви, милосердии и спасении стало основой одной из крупнейших мировых религий.\n\n# Жизнь и проповедь\n\nРодился в Вифлееме, проповедовал в Галилее и Иудее. Его учение, записанное учениками в Евангелиях, подчеркивало духовное обновление, прощение и царствие Божие.\n\n## Влияние\n\nХристианство, основанное на его жизни и воскресении, распространилось по всему миру, оказав решающее влияние на западную цивилизацию, искусство, этику и календарь.\n\n> «Возлюби ближнего твоего, как самого себя»."
       );
     } if (id == 102) {
       return WriterDetail(
-        id: 102,
-        name: "Борис Рыжий",
-        lifespan: "28.10.1974 – 07.05.2001",
-        country: "СССР / Россия",
-        occupation: "Поэт, геолог",
-        image: "assets/ruziy.jpg",
-        isFavorite: false,
-        content: "# Борис Рыжий: тихий гений поколения\n\nБорис Борисович Рыжий — один из самых ярких поэтов поколения 1990-х, чьи стихи сочетают лирическую пронзительность, иронию и глубокую человеческую боль.\n\n#Жизнь и творчество\n\nРодился в Свердловске (ныне Екатеринбург). Учился на геологическом факультете Уральского университета. Работал геологом, преподавал английский. Его стихи быстро получили признание — он лауреат премий «Антибукер» и «Северная Пальмира».\n\n## Трагедия\n\nВ 27 лет Борис Рыжий покончил с собой. Причины остаются загадкой, но в его последних стихах звучит отчаяние и чувство одиночества. Его книга «Когда я вернусь, будет дождь» переиздаётся до сих пор.\n\n> «Я не хочу умирать, но, кажется, / Мне это больше не под силу»",
+          id: 102,
+          name: "Альберт Эйнштейн",
+          lifespan: "14.03.1879 – 18.04.1955",
+          country: "Германия, Швейцария, США",
+          occupation: "Физик-теоретик",
+          image: "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3e/Einstein_1921_by_F_Schmutzer_-_restoration.jpg/800px-Einstein_1921_by_F_Schmutzer_-_restoration.jpg",
+          isFavorite: false,
+          content: "# Альберт Эйнштейн: отец современной физики\n\n![](https://upload.wikimedia.org/wikipedia/commons/thumb/3/3e/Einstein_1921_by_F_Schmutzer_-_restoration.jpg/800px-Einstein_1921_by_F_Schmutzer_-_restoration.jpg)\n\nАвтор теории относительности, революционизировавшей понимание пространства, времени, гравитации и Вселенной.\n\n# Научные достижения\n\nВ 1905 году опубликовал четыре статьи, изменившие физику («Год чудес»), включая специальную теорию относительности и уравнение E=mc². В 1915 году сформулировал общую теорию относительности.\n\n## Наследие\n\nЛауреат Нобелевской премии по физике 1921 года. Его идеи легли в основу космологии, ядерной энергии и технологий, включая GPS.\n\n> «Воображение важнее знания. Знания ограничены, тогда как воображение охватывает целый мир»."
       );
     } if (id == 103) {
       return WriterDetail(
-        id: 103,
-        name: "Александр Пушкин",
-        lifespan: "06.06.1799 – 10.02.1837",
-        country: "Российская империя",
-        occupation: "Поэт, писатель, драматург",
-        image: "assets/pushkin.jpg",
-        isFavorite: false,
-        content: "# Александр Пушкин: основатель новой русской литературы\n ![](assets/pushkin.jpg)\n\nПушкин — национальный поэт России, чьё творчество определило развитие русского языка и литературы на столетия вперёд.\n\n#Жизнь и творчество\n\nРодился в Москве в дворянской семье. Учился в Царскосельском лицее. Уже в юности прославился вольнолюбивыми стихами. За участие в литературных и политических кружках не раз подвергался опале и ссылке.\n\n## Наследие\n\nСоздал такие шедевры, как «Евгений Онегин», «Капитанская дочка», «Повести Белкина», «Медный всадник». Его язык стал эталоном литературного русского.\n\nПогиб на дуэли с Жоржем Дантесом в 37 лет.\n\n> «Я памятник себе воздвиг нерукотворный… / Он императорам и рабам доступен будет»",
+          id: 103,
+          name: "Уильям Шекспир",
+          lifespan: "26.04.1564 – 23.04.1616",
+          country: "Англия",
+          occupation: "Драматург, поэт",
+          image: "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a2/Shakespeare.jpg/800px-Shakespeare.jpg",
+          isFavorite: false,
+          content: "# Уильям Шекспир: великий бард\n\n![](https://upload.wikimedia.org/wikipedia/commons/thumb/a/a2/Shakespeare.jpg/800px-Shakespeare.jpg)\n\nВеличайший англоязычный писатель, чьи работы являются столпом мировой литературы и драматургии.\n\n# Творческий путь\n\nАктер и совладелец театра «Глобус» в Лондоне. Автор 38 пьес, 154 сонетов и нескольких поэм. Его творчество охватывает комедии, трагедии, исторические хроники.\n\n## Влияние на культуру\n\nЕго пьесы («Гамлет», «Ромео и Джульетта», «Король Лир») переведены на все основные языки и ставятся чаще всех других. Он обогатил английский язык тысячами слов и выражений.\n\n> «Быть или не быть, вот в чем вопрос»."
       );
     } if (id == 104) {
       return WriterDetail(
-        id: 104,
-        name: "Марина Цветаева",
-        lifespan: "08.10.1892 – 31.08.1941",
-        country: "Российская империя / СССР / Франция",
-        occupation: "Поэтесса, переводчица",
-        image: "assets/tsvetaeva.jpg",
-        isFavorite: false,
-        content: "# Марина Цветаева: поэзия как стихия\n\nЦветаева — одна из величайших поэтесс XX века, чьё творчество отличается страстностью, музыкальностью и предельной искренностью.\n\n#Жизнь и изгнание\n\nРодилась в Москве в семье профессора и пианистки. С 16 лет публиковалась. После революции муж, Сергей Эфрон, эмигрировал, и она последовала за ним в 1922 году. Жила в Берлине, Праге, Париже.\n\n## Трагедия возвращения\n\nВ 1939 году вернулась в СССР. Муж и дочь были арестованы, сын — на фронте. Осталась одна, в нищете и забвении. Покончила с собой в Елабуге.\n\nЕё стихи — о любви, изгнании, одиночестве, поэтическом призвании.\n\n> «Имя твоё — птица в руке, / Имя твоё — льдинка на языке» # Марина Цветаева: поэзия как стихия\n\nЦветаева — одна из величайших поэтесс XX века, чьё творчество отличается страстностью, музыкальностью и предельной искренностью.\n\n#Жизнь и изгнание\n\nРодилась в Москве в семье профессора и пианистки. С 16 лет публиковалась. После революции муж, Сергей Эфрон, эмигрировал, и она последовала за ним в 1922 году. Жила в Берлине, Праге, Париже.\n\n## Трагедия возвращения\n\nВ 1939 году вернулась в СССР. Муж и дочь были арестованы, сын — на фронте. Осталась одна, в нищете и забвении. Покончила с собой в Елабуге.\n\nЕё стихи — о любви, изгнании, одиночестве, поэтическом призвании.\n\n> «Имя твоё — птица в руке, / Имя твоё — льдинка на языке»",
+          id: 104,
+          name: "Леонардо да Винчи",
+          lifespan: "15.04.1452 – 02.05.1519",
+          country: "Италия (Флоренция, Милан)",
+          occupation: "Художник, ученый, изобретатель",
+          image: "https://upload.wikimedia.org/wikipedia/commons/thumb/c/cb/Leonardo_da_Vinci_-_presumed_self-portrait_-_WGA12798.jpg/800px-Leonardo_da_Vinci_-_presumed_self-portrait_-_WGA12798.jpg",
+          isFavorite: false,
+          content: "# Леонардо да Винчи: универсальный гений Ренессанса\n\n![](https://upload.wikimedia.org/wikipedia/commons/thumb/c/cb/Leonardo_da_Vinci_-_presumed_self-portrait_-_WGA12798.jpg/800px-Leonardo_da_Vinci_-_presumed_self-portrait_-_WGA12798.jpg)\n\nИдеал «uomo universale» — человека эпохи Возрождения, сочетавшего в себе искусство и науку.\n\n# Разносторонний талант\n\nАвтор величайших картин, таких как «Мона Лиза» и «Тайная вечеря». Ведя тысячи страниц заметок, изучал анатомию, полет птиц, гидравлику, проектировал летательные аппараты, танки и машины.\n\n## Наследие\n\nЕго художественная техника сфумато и научный метод наблюдения оказали огромное влияние на последующие поколения. Его изобретения опередили время на столетия.\n\n> «Простота — это высшая степень изощренности»."
       );
     } if (id == 105) {
       return WriterDetail(
-        id: 105,
-        name: "Дмитрий Менделеев",
-        lifespan: "08.02.1834 – 02.02.1907",
-        country: "Российская империя",
-        occupation: "Химик, учёный-энциклопедист",
-        image: "assets/mendeleev.jpg",
-        isFavorite: false,
-        content: "# Дмитрий Менделеев: гений русской науки\n\nМенделеев — выдающийся русский учёный, чьё имя навсегда вошло в историю науки благодаря открытию Периодического закона химических элементов.\n\n#Научное наследие\n\nРодился в Тобольске в семье директора гимназии. Окончил Главный педагогический институт в Санкт-Петербурге. В 1869 году сформулировал Периодический закон и создал первую версию Периодической таблицы, предсказав свойства ещё не открытых элементов.\n\n## Широта интересов\n\nЗанимался не только химией, но и физикой, метрологией, экономикой, воздухоплаванием. Участвовал в создании русского бездымного пороха, разрабатывал стандарты нефти, изобретал парящие аэростаты.\n\n> «Наука начинается тогда, когда начинают измерять»",
+          id: 105,
+          name: "Наполеон Бонапарт",
+          lifespan: "15.08.1769 – 05.05.1821",
+          country: "Франция",
+          occupation: "Полководец, император",
+          image: "https://upload.wikimedia.org/wikipedia/commons/thumb/5/50/Jacques-Louis_David_-_The_Emperor_Napoleon_in_His_Study_at_the_Tuileries_-_Google_Art_Project.jpg/800px-Jacques-Louis_David_-_The_Emperor_Napoleon_in_His_Study_at_the_Tuileries_-_Google_Art_Project.jpg",
+          isFavorite: false,
+          content: "# Осип Мандельштам: голос поэта в эпоху страха\n\nОсип Эмильевич Мандельштам (1891–1938) — один из величайших русских поэтов Серебряного века, чьё творчество стало символом художественной свободы и мужественного сопротивления тоталитаризму.\n\n#Жизнь и творчество\n\nРодившийся в Варшаве в семье еврейского торговца, Мандельштам с ранних лет проявил тягу к литературе и философии. Он учился в Париже, Гейдельберге, а затем в Петербургском университете, где начал активно участвовать в литературной жизни. В 1913 году вышел его первый сборник стихов «Камень», положивший начало его признанию как одного из лидеров акмеистского движения — направления, противопоставлявшего символизму ясность формы, конкретность образов и внимание к земной реальности.\n\n## Поэзия и эпоха\n\nМандельштам не стремился к политической публицистике, но его стихи постоянно звучали как вызов эпохе. Особенно известна его «Сталинская эпиграмма» (1933), в которой он с беспрецедентной отвагой обличил культ личности вождя. Это стихотворение стало роковым: арест, ссылка, повторный арест и гибель поэта в транзитном лагере под Владивостоком в 1938 году.\n\nНесмотря на преследования, Мандельштам продолжал писать даже в изгнании. Его поздние стихи — пронзительные, обнажённые, полные трагического предчувствия — вошли в историю русской литературы как свидетельство силы духа и верности слову.\n\n## Наследие\n\nПосле смерти Мандельштама его творчество долгое время оставалось под запретом. Благодаря героическим усилиям его жены, Надежды Яковлевны, многие стихи и прозаические тексты были сохранены и позже опубликованы за рубежом, а в СССР — только в период «оттепели» и позже.\n\nСегодня Осип Мандельштам воспринимается не только как поэт, но и как моральный ориентир — пример того, как искусство может противостоять тирании, даже ценой собственной жизни.\n\n> «Из детских слёз и слюны \n> Я творю мою державу...» \n> — Осип Мандельштам"
       );
     }
     throw Exception("Writer not found");
-    */
-
+ */
   }
 
   // Articles
   static Future<List<Article>> fetchArticles() async {
-    /*
+  /*
     return [
       Article(
         id: 201,
@@ -260,7 +262,8 @@ class ApiService {
           isFavorite: false
       ),
     ];
-    */
+
+*/
     final response = await http.get(Uri.parse('$baseUrl/articles'), headers: headers);
 
     if (response.statusCode == 200) {
@@ -289,7 +292,7 @@ class ApiService {
   }
 
   static Future<ArticleDetail> fetchArticleById(int id) async {
-    /*
+/*
     if (id == 201) {
       return ArticleDetail(
         id: 201,
@@ -310,7 +313,9 @@ class ApiService {
       );
     }
     throw Exception("Article not found");
+
      */
+
     final response = await http.get(Uri.parse('$baseUrl/articles/$id'), headers: headers);
 
     if (response.statusCode == 200) {
@@ -321,43 +326,126 @@ class ApiService {
     }
   }
 
+  static Future<Map<String, dynamic>> fetchSearch({String? category, String? query,}) async {
+    if (category == 'all') category = null;
+    if (query == null || query.isEmpty || query == 'all') query = null;
+
+    debugPrint('🔍 fetchSearch CATEGORY: $category - QUERY: $query');
+
+    try {
+      final uri = Uri.parse('$baseUrl/search').replace(
+        queryParameters: {
+          if (query != null) 'q': query,
+          if (category != null) 'tags': category,
+        },
+      );
+      debugPrint('🌐 Запрос к API: $uri');
+
+      // Получаем данные
+      final response = await http.get(uri, headers: headers);
+
+      if (response.statusCode == 200) {
+        final Map<String, dynamic> data = json.decode(response.body);
+        debugPrint('📊 Данные ответа: $data');
+        // Парсим статьи
+        List<Article> articles = [];
+        if (data['articles'] is List) {
+          articles = (data['articles'] as List)
+              .map((item) => Article.fromJson(item as Map<String, dynamic>))
+              .toList();
+        }
+        // Парсим авторов
+        List<Writer> writers = [];
+        if (data['writers'] is List) {
+          writers = (data['writers'] as List)
+              .map((item) => Writer.fromJson(item as Map<String, dynamic>))
+              .toList();
+        }
+
+        // Получаем счетчики
+        Map<String, int> counts = {};
+        if (data['counts'] is Map) {
+          counts = {
+            'articles': (data['counts']['articles'] as num?)?.toInt() ?? 0,
+            'writers': (data['counts']['writers'] as num?)?.toInt() ?? 0,
+          };
+        }
+
+        return {
+          'articles': articles,
+          'writers': writers,
+          'counts': counts,
+          'query': data['query'] ?? query,
+          'tags': data['tags'],
+          'success': true,
+        };
+      } else {
+        debugPrint('❌ Ошибка поиска: ${response.statusCode}');
+        debugPrint('Тело ошибки: ${response.body}');
+
+        return {
+          'articles': [],
+          'writers': [],
+          'counts': {'articles': 0, 'writers': 0},
+          'query': query,
+          'tags': null,
+          'success': false,
+          'error': 'Ошибка сервера: ${response.statusCode}',
+        };
+      }
+    } catch (e) {
+      debugPrint('💥 Исключение при поиске: $e');
+      return {
+        'articles': [],
+        'writers': [],
+        'counts': {'articles': 0, 'writers': 0},
+        'query': query,
+        'tags': null,
+        'success': false,
+        'error': 'Сетевая ошибка: $e',
+      };
+    }
+  }
+
+
   // Обновление статуса "избранное" для писателя
   static Future<void> toggleWriterFavorite(int writerId, bool isFavorite) async {
-    // Заглушка: просто имитируем успех
-    // TODO: раскомментировать при подключении бэкенда
-    /*
+    // Заглушка: просто имитируем успе
+    debugPrint('ИЗБРАННОЕ $writerId $isFavorite');
     final response = await http.post(
-      Uri.parse('$baseUrl/writers/$writerId/favorite'),
+      Uri.parse('$baseUrl/favorites/writers/$writerId/toggle'),
       headers: headers,
-      body: jsonEncode({'isFavorite': isFavorite}),
+      body: jsonEncode({'is_favorite': isFavorite}),
     );
     if (response.statusCode != 200) {
       throw Exception('Failed to update writer favorite status');
     }
-    */
+
   }
 
   // Обновление статуса "избранное" для статьи
   static Future<void> toggleArticleFavorite(int articleId, bool isFavorite) async {
     // Заглушка
-    /*
+    debugPrint('ИЗБРАННОЕ $articleId $isFavorite');
     final response = await http.post(
-      Uri.parse('$baseUrl/articles/$articleId/favorite'),
+      Uri.parse('$baseUrl/favorites/articles/$articleId/toggle'),
       headers: headers,
-      body: jsonEncode({'isFavorite': isFavorite}),
+      body: jsonEncode({'is_favorite': isFavorite}),
     );
     if (response.statusCode != 200) {
       throw Exception('Failed to update article favorite status');
     }
-    */
   }
 
   // Получение всего прогресса при входе
   static Future<Map<String, double>> fetchReadingProgress() async {
+    final uri = Uri.parse('$baseUrl/user/reading-progress');
     final response = await http.get(
       Uri.parse('$baseUrl/user/reading-progress'),
       headers: headers,
     );
+    debugPrint('🌐 Запрос к API: $uri');
+    debugPrint('🌐 Запрос прогресса при авторизации $response.statusCode');
     if (response.statusCode == 200) {
       final Map<String, dynamic> data = json.decode(response.body);
       // Ожидается: { "writers": { "101": 0.8, "102": 1.0 }, "articles": { "201": 0.5 } }
@@ -374,8 +462,10 @@ class ApiService {
       }
       return flat;
     } else {
+      debugPrint('❌ Ошибка прогресса: ${response.statusCode}');
+      debugPrint('Тело ошибки: ${response.body}');
       //Заглушка временная
-      final Map<String, dynamic> data = { "writers": { "101": 0.8, "102": 1.0 }, "articles": { "201": 0.5 } };
+      final Map<String, dynamic> data = { "writers": { "101": 0.2 }, "articles": { "202": 0.3 } };
       final Map<String, double> flat = {};
       if (data['writers'] != null) {
         (data['writers'] as Map).forEach((key, value) {
@@ -434,6 +524,53 @@ class ApiService {
     );
     if (response.statusCode != 200) {
       throw Exception('Не удалось синхронизировать прогресс');
+    }
+  }
+
+
+
+  // Функция для получения тегов/категорий для поиска
+  static Future<List<String>> fetchSearchTags() async {
+
+    return
+      [
+          "анализ",
+          "драма",
+          "драматургия",
+          "жанр",
+          "история",
+          "классика",
+          "культура",
+          "литература",
+          "монго",
+          "поэзия",
+          "психология",
+          "рассказ",
+          "реализм",
+          "роман",
+          "романтизм",
+          "сатира",
+          "фантастика",
+          "философия"
+        ];
+
+    try {
+      final uri = Uri.parse('$baseUrl/search/tag');
+      final response = await http.get(
+        uri,
+        headers: headers,
+      );
+      debugPrint('🌐 Запрос к API: $uri');
+      if (response.statusCode == 200) {
+        final Map<String, dynamic> data = json.decode(response.body);
+        final List<dynamic> tags = data['tags'];
+        return tags.cast<String>();
+      } else {
+        throw Exception('Failed to load search tags: ${response.statusCode}');
+      }
+    } catch (e) {
+      print('Error fetching search tags: $e');
+      throw e;
     }
   }
 }

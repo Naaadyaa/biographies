@@ -15,11 +15,11 @@ class Article {
 
   factory Article.fromJson(Map<String, dynamic> json) {
     return Article(
-      id: json['ID'],
-      title: json['Title'],
-      description: json['Description'],
-      image: json['CoverURL'],
-      isFavorite: json['IsFavorite'],
+      id: json['id'],
+      title: json['title'],
+      description: json['description'],
+      image: json['cover_url'],
+      isFavorite: json['is_favorite'],
     );
   }
 }
@@ -45,12 +45,12 @@ class ArticleDetail {
 
   factory ArticleDetail.fromJson(Map<String, dynamic> json) {
     return ArticleDetail(
-      id: json['ID'],
-      title: json['Title'],
-      description: json['Description'],
-      image: json['CoverURL'],
-      isFavorite: json['IsFavorite'],
-      content: json['Content'],
+      id: json['id'],
+      title: json['title'],
+      description: json['description'],
+      image: json['cover_url'],
+      isFavorite: json['is_favorite'],
+      content: json['content'],
       //progress: json['progress'],
     );
   }

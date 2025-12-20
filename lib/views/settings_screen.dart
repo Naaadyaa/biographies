@@ -206,6 +206,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               const SizedBox(height: 8),
+              /*
               Container(
                 width: MediaQuery.of(context).size.width * 0.9,
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -244,6 +245,84 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
                   ],
+                ),
+              ),*/
+              GestureDetector(
+                onTap: () {
+                  showDialog(
+                    context: context,
+                    builder: (BuildContext context) {
+                      return AlertDialog(
+                        backgroundColor: const Color(0xFF212121),
+                        title: const Text(
+                          'Подумай!',
+                          style: TextStyle(
+                            fontFamily: 'SofiaSansCondensed',
+                            fontSize: 20,
+                            color: Color(0xFFFEBC2F),
+                          ),
+                        ),
+                        content: Text(
+                          'Тёмная тема снижает нагрузку на глаза при слабом освещении и экономит заряд батареи на OLED-экранах!\n\n\nP.S. УПС.. до светлой разработчики еще не добрались',
+                          style: const TextStyle(
+                            fontFamily: 'SofiaSansCondensed',
+                            fontSize: 16,
+                            color: Color(0xFFDAD5C6),
+                          ),
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.of(context).pop(),
+                            child: const Text(
+                              'Понял',
+                              style: TextStyle(
+                                fontFamily: 'SofiaSansCondensed',
+                                color: Color(0xFFFEBC2F),
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  );
+                },
+                child: Container(
+                  width: MediaQuery.of(context).size.width * 0.9,
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF333333),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Темная тема',
+                        style: const TextStyle(
+                          fontFamily: 'SofiaSansCondensed',
+                          fontSize: 18,
+                          color: Color(0xFFDAD5C6),
+                        ),
+                      ),
+                      Container(
+                        width: 40,
+                        height: 20,
+                        decoration: BoxDecoration(
+                          color: _isDarkTheme
+                              ? const Color(0xFFFEBC2F)
+                              : const Color(0xFF333333),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Center(
+                          child: Icon(
+                            Icons.check,
+                            size: 14,
+                            color: _isDarkTheme ? Colors.black : Colors.white,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: 16),
@@ -328,8 +407,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           child: const Text('Отмена'),
                         ),
                         TextButton(
-                          onPressed: () {
+                          onPressed: () async { // ← async
                             Navigator.pop(context);
+                            // Выполняем выход
+                            await AuthRepository().logout(); // ← очищаем токен
+                            // Переходим на экран входа
+                            Navigator.pushReplacementNamed(context, '/login'); // ← переход
                           },
                           style: TextButton.styleFrom(
                             foregroundColor: const Color.fromARGB(255, 233, 165, 20),

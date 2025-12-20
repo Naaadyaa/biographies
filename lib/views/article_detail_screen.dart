@@ -1,12 +1,18 @@
 // lib/views/article_detail_screen.dart
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../services/api_services.dart';
 import '../models/article2.dart';
-import '../widgets/markdown_parser.dart'; // ← ваш парсер с центрированием заголовков
+import '../viewmodels/bookmarks_viewmodel.dart';
+import '../widgets/markdown_parser.dart';
 import '../services/reading_progress_service.dart';
+import '../viewmodels/home_view_model.dart';
+import 'bookmarks_screen.dart';
 
 class ArticleDetailScreen extends StatefulWidget {
-  const ArticleDetailScreen({super.key});
+  final int articleId;
+
+  const ArticleDetailScreen({Key? key, required this.articleId}) : super(key: key);
 
   @override
   State<ArticleDetailScreen> createState() => _ArticleDetailScreenState();
@@ -19,76 +25,74 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
   bool _endReached = false;
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final args = ModalRoute.of(context)?.settings.arguments;
-    if (args is! int) {
-      throw Exception('ArticleDetailScreen requires an int ID as argument');
-    }
-    _articleFuture = ApiService.fetchArticleById(args);
-    _scrollController = ScrollController();
-    _scrollController.addListener(_onScroll);
+  void initState() {
+    super.initState();
+    _articleFuture = ApiService.fetchArticleById(widget.articleId);
+    _scrollController = ScrollController()..addListener(_onScroll);
   }
 
   void _onScroll() {
     if (!_scrollController.hasClients) return;
-
     final maxScroll = _scrollController.position.maxScrollExtent;
     if (maxScroll <= 0) return;
 
     final current = _scrollController.position.pixels;
     final progress = current / maxScroll;
 
-    // Сохраняем прогресс (не чаще чем каждые 5%)
+    // Сохраняем прогресс локально (не чаще чем каждые 5%)
     if (progress > 0.05 && _lastSavedProgress < progress - 0.05) {
-      final args = ModalRoute.of(context)?.settings.arguments as int;
-      ReadingProgressService.saveProgressArticle(args, progress);
+      ReadingProgressService.saveProgressArticle(widget.articleId, progress);
       _lastSavedProgress = progress;
     }
 
-    // Достигли конца
+    // Достигли конца — помечаем как прочитано
     if (progress >= 0.95 && !_endReached) {
       _endReached = true;
-      final args = ModalRoute.of(context)?.settings.arguments as int;
+      ReadingProgressService.markAsReadArticle(widget.articleId);
 
-      // Отправляем на сервер (асинхронно, без await)
+      // Отправляем на сервер
       Future.microtask(() async {
         try {
-          await ApiService.updateReadingProgress('article', args, 1.0);
+          await ApiService.updateReadingProgress('article', widget.articleId, 1.0);
         } catch (e) {
           debugPrint('Не удалось обновить прогресс статьи: $e');
         }
       });
 
-      // Сохраняем локально
-      ReadingProgressService.markAsReadArticle(args);
-
-      // Уведомление
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Статья прочитана!'),
-          backgroundColor: Colors.green.withOpacity(0.8),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text('Статья прочитана!'),
+            backgroundColor: Colors.green.withOpacity(0.8),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+        );
+      }
     }
   }
 
   Future<void> _toggleFavorite(ArticleDetail article) async {
-    final newState = !article.isFavorite;
+    final homeViewModel = Provider.of<HomeViewModel>(context, listen: false);
+    homeViewModel.toggleArticleFavorite(article.id);
+
+    // Обновляем локально (для мгновенного отклика)
     setState(() {
-      article.isFavorite = newState;
+      article.isFavorite = !article.isFavorite;
     });
 
+    // Синхронизируем с сервером
     try {
-      await ApiService.toggleArticleFavorite(article.id, newState);
+      await ApiService.toggleArticleFavorite(article.id, article.isFavorite);
     } catch (e) {
+      // Откатываем при ошибке
       setState(() {
-        article.isFavorite = !newState;
+        article.isFavorite = !article.isFavorite;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Не удалось сохранить в избранное')),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Не удалось сохранить в избранное')),
+        );
+      }
     }
   }
 
@@ -101,7 +105,6 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final args = ModalRoute.of(context)?.settings.arguments as int?;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Статья'),
@@ -135,11 +138,11 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
 
             final article = snapshot.data!;
 
-            // Восстанавливаем позицию прокрутки
+            // Восстанавливаем позицию прокрутки после отрисовки
             WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (_scrollController.hasClients && args != null) {
-                ReadingProgressService.getProgressArticle(args).then((progress) {
-                  if (progress > 0) {
+              if (_scrollController.hasClients) {
+                ReadingProgressService.getProgressArticle(widget.articleId).then((progress) {
+                  if (progress > 0 && _scrollController.hasClients) {
                     final target = _scrollController.position.maxScrollExtent * progress;
                     if (target.isFinite) {
                       _scrollController.jumpTo(target);
@@ -153,13 +156,12 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // === ФОТО С ЗАГОЛОВКОМ СВЕРХУ ===
                 Stack(
                   children: [
                     ClipRRect(
                       borderRadius: BorderRadius.circular(12),
                       child: Image.asset(
-                        article.image, // ← локальный путь: assets/...
+                        article.image,
                         width: double.infinity,
                         height: 200,
                         fit: BoxFit.cover,
@@ -172,24 +174,7 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
                           );
                         },
                       ),
-                    ), /*
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: Image.network(
-                        article.image,
-                        width: double.infinity,
-                        height: 200,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) {
-                          return Container(
-                            width: double.infinity,
-                            height: 200,
-                            color: Colors.grey[800],
-                            child: const Center(child: Icon(Icons.image, color: Colors.grey)),
-                          );
-                        },
-                      ),
-                    ), */
+                    ),
                     // Градиент для читаемости
                     Positioned.fill(
                       child: Container(
@@ -206,7 +191,7 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
                         ),
                       ),
                     ),
-                    // Заголовок статьи — поверх изображения
+                    // Заголовок
                     Positioned(
                       top: 16,
                       left: 16,
@@ -225,7 +210,7 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
                         ),
                       ),
                     ),
-                    // Иконка "избранное"
+                    // Иконка избранного
                     Positioned(
                       top: 12,
                       right: 12,
@@ -246,10 +231,7 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
                     ),
                   ],
                 ),
-
                 const SizedBox(height: 20),
-
-                // === ОПИСАНИЕ ===
                 Text(
                   article.description ?? '',
                   textAlign: TextAlign.left,
@@ -261,10 +243,7 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
                     height: 1.5,
                   ),
                 ),
-
                 const SizedBox(height: 24),
-
-                // === ОСНОВНОЙ КОНТЕНТ ===
                 Expanded(
                   child: SingleChildScrollView(
                     controller: _scrollController,
@@ -287,7 +266,15 @@ class _ArticleDetailScreenState extends State<ArticleDetailScreen> {
               Navigator.pushNamed(context, '/search');
               break;
             case 2:
-              Navigator.pushNamed(context, '/bookmarks');
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => ChangeNotifierProvider(
+                    create: (context) => BookmarksViewModel()..loadBookmarkedContent(),
+                    child: const BookmarksScreen(),
+                  ),
+                ),
+              );
               break;
             case 3:
               Navigator.pushNamed(context, '/settings');
