@@ -181,6 +181,7 @@ class _SearchScreenState extends State<SearchScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         title: const Text('Поиск'),
         titleTextStyle: const TextStyle(
           fontFamily: 'SofiaSansCondensed',

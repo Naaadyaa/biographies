@@ -155,7 +155,7 @@ class ApiService {
           id: 105,
           name: 'Дмитрий Менделеев',
           image: 'assets/mendeleev.jpg',
-          isFavorite: true,
+           isFavorite: true,
         ),
       ];
     } else {
@@ -531,7 +531,7 @@ class ApiService {
 
   // Функция для получения тегов/категорий для поиска
   static Future<List<String>> fetchSearchTags() async {
-
+    /*
     return
       [
           "анализ",
@@ -552,8 +552,7 @@ class ApiService {
           "сатира",
           "фантастика",
           "философия"
-        ];
-
+        ];*/
     try {
       final uri = Uri.parse('$baseUrl/search/tag');
       final response = await http.get(

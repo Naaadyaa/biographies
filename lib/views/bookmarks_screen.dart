@@ -17,6 +17,7 @@ class BookmarksScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         title: const Text('Закладки'),
         titleTextStyle: const TextStyle(
           fontFamily: 'SofiaSansCondensed',
