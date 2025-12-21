@@ -208,7 +208,7 @@ class ApiService {
           image: "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a2/Shakespeare.jpg/800px-Shakespeare.jpg",
           isFavorite: false,
           content: "# Уильям Шекспир: великий бард\n\n![](https://upload.wikimedia.org/wikipedia/commons/thumb/a/a2/Shakespeare.jpg/800px-Shakespeare.jpg)\n\nВеличайший англоязычный писатель, чьи работы являются столпом мировой литературы и драматургии.\n\n# Творческий путь\n\nАктер и совладелец театра «Глобус» в Лондоне. Автор 38 пьес, 154 сонетов и нескольких поэм. Его творчество охватывает комедии, трагедии, исторические хроники.\n\n## Влияние на культуру\n\nЕго пьесы («Гамлет», «Ромео и Джульетта», «Король Лир») переведены на все основные языки и ставятся чаще всех других. Он обогатил английский язык тысячами слов и выражений.\n\n> «Быть или не быть, вот в чем вопрос»."
-      );
+      );чехов Чехов
     } if (id == 104) {
       return WriterDetail(
           id: 104,
@@ -554,7 +554,7 @@ class ApiService {
           "философия"
         ];*/
     try {
-      final uri = Uri.parse('$baseUrl/search/tag');
+      final uri = Uri.parse('$baseUrl/search/tags');
       final response = await http.get(
         uri,
         headers: headers,
